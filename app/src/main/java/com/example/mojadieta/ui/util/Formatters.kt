@@ -47,7 +47,7 @@ fun weekRangeLabel(weekStart: LocalDate): String {
 fun formatTimestamp(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(dateTimeFormatter)
 
-/** Formatuje gramy z polskim przecinkiem dziesiętnym, pomijając zbędne ",0". */
+/** Formatuje gramy lub mililitry z polskim przecinkiem dziesiętnym, pomijając zbędne ",0". */
 fun formatGrams(value: Double): String {
     val rounded = Math.round(value * 10.0) / 10.0
     return if (rounded % 1.0 == 0.0) {
@@ -56,6 +56,9 @@ fun formatGrams(value: Double): String {
         String.format(PolishLocale, "%.1f", rounded)
     }
 }
+
+fun formatQuantity(value: Double, isLiquid: Boolean): String =
+    "${formatGrams(value)} ${if (isLiquid) "ml" else "g"}"
 
 /** Parsuje liczbę wpisaną przez użytkownika – akceptuje przecinek i kropkę. */
 fun parseDecimal(input: String): Double? = input.trim().replace(',', '.').toDoubleOrNull()

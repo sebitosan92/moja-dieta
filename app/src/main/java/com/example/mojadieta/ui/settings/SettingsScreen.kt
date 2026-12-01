@@ -100,6 +100,9 @@ import com.example.mojadieta.domain.settings.FASTING_SCHEMES
 import com.example.mojadieta.domain.settings.SplashMode
 import com.example.mojadieta.domain.settings.ThemeMode
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
 import com.example.mojadieta.ui.components.TimePickDialog
 import com.example.mojadieta.update.UpdateNotifier
 import java.time.DayOfWeek
@@ -164,18 +167,23 @@ fun SettingsScreen(
 
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Ustawienia") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.SETTINGS)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = { Text("Ustawienia") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
+        ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -442,6 +450,7 @@ fun SettingsScreen(
             }
         }
     }
+    }
 
     timeTarget?.let { target ->
         val (h, m) = when (target) {
@@ -505,9 +514,10 @@ fun SettingsScreen(
 
 @Composable
 private fun Section(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

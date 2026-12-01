@@ -42,11 +42,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,7 +57,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,6 +73,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -75,11 +82,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mojadieta.data.food.FoodCatalog
 import com.example.mojadieta.domain.model.FoodProduct
+import com.example.mojadieta.domain.model.MeasureUnit
 import com.example.mojadieta.domain.model.RecipeIngredient
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
 import com.example.mojadieta.ui.components.MacroInlineRow
 import com.example.mojadieta.ui.diary.NumberField
+import com.example.mojadieta.ui.theme.AppColors
+import com.example.mojadieta.ui.theme.WaterColor
 import com.example.mojadieta.ui.util.PolishCollator
 import com.example.mojadieta.ui.util.formatGrams
+import com.example.mojadieta.ui.util.formatQuantity
 import com.example.mojadieta.ui.util.parseDecimal
 
 private sealed interface PickerStep {
@@ -100,10 +113,11 @@ fun IngredientPickerSheet(
     products: List<FoodProduct>,
     lookup: ProductLookup,
     onDismiss: () -> Unit,
-    onAdd: (FoodProduct, Double) -> Unit,
+    onAdd: (FoodProduct, Double, MeasureUnit, Int) -> Unit,
     title: String = "Dodaj składnik",
     confirmLabel: String = "Dodaj składnik",
     startWithScanner: Boolean = false,
+    showWaterOption: Boolean = false,
     /** Ostatnio używane (od najnowszego) i ulubione – trafiają na górę listy. */
     recentNames: List<String> = emptyList(),
     favoriteNames: List<String> = emptyList(),
@@ -131,7 +145,11 @@ fun IngredientPickerSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        palette = if (showWaterOption) AuroraPalette.DIARY else AuroraPalette.RECIPES
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,8 +174,9 @@ fun IngredientPickerSheet(
                 is PickerStep.Amount -> AmountStep(
                     product = current.product,
                     confirmLabel = confirmLabel,
+                    showWaterOption = showWaterOption,
                     onBack = { step = PickerStep.Search },
-                    onConfirm = { grams -> onAdd(current.product, grams) }
+                    onConfirm = { amount, unit, waterMl -> onAdd(current.product, amount, unit, waterMl) }
                 )
 
                 is PickerStep.Custom -> CustomProductStep(
@@ -349,7 +368,7 @@ private fun ProductRow(
             MacroInlineRow(product.protein, product.carbs, product.fat)
         }
         Text(
-            "${product.kcal.toInt()} kcal\n/100 g",
+            "${product.kcal.toInt()} kcal\n/${product.measureUnit.per100Label}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -424,95 +443,154 @@ private fun OnlineSearchStep(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AmountStep(
     product: FoodProduct,
     confirmLabel: String,
+    showWaterOption: Boolean,
     onBack: () -> Unit,
-    onConfirm: (Double) -> Unit
+    onConfirm: (Double, MeasureUnit, Int) -> Unit
 ) {
-    val defaultGrams = product.unitGrams ?: 100.0
-    var gramsText by rememberSaveable(product.name) { mutableStateOf(formatGrams(defaultGrams)) }
-    val grams = parseDecimal(gramsText)
-    val preview = grams?.let { RecipeIngredient.from(product, it) }
+    val defaultAmount = product.unitGrams ?: if (product.isLiquid) 250.0 else 100.0
+    var selectedUnit by rememberSaveable(product.name) { mutableStateOf(product.measureUnit) }
+    var amountText by rememberSaveable(product.name) { mutableStateOf(formatGrams(defaultAmount)) }
+    var countAsWater by rememberSaveable(product.name) { mutableStateOf(false) }
+    val amount = parseDecimal(amountText)
+    val preview = amount?.let { RecipeIngredient.from(product, it, selectedUnit) }
+    val scrollState = rememberScrollState()
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do wyszukiwania")
+    Column(modifier = Modifier.verticalScroll(scrollState)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do wyszukiwania")
+            }
+            Text(
+                product.name,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Text(
-            product.name,
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+            "Na ${selectedUnit.per100Label}: ${product.kcal.toInt()} kcal · B ${formatGrams(product.protein)} g · " +
+                "W ${formatGrams(product.carbs)} g · T ${formatGrams(product.fat)} g",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp)
         )
-    }
-    Text(
-        "Na 100 g: ${product.kcal.toInt()} kcal · B ${formatGrams(product.protein)} g · " +
-            "W ${formatGrams(product.carbs)} g · T ${formatGrams(product.fat)} g",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 12.dp)
-    )
-    Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val unit = product.unitName
-        val unitGrams = product.unitGrams
-        if (unit != null && unitGrams != null) {
-            listOf(1, 2, 3).forEach { count ->
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            MeasureUnit.entries.forEachIndexed { index, unit ->
+                SegmentedButton(
+                    selected = selectedUnit == unit,
+                    onClick = { selectedUnit = unit },
+                    shape = SegmentedButtonDefaults.itemShape(index, MeasureUnit.entries.size)
+                ) {
+                    Text(if (unit == MeasureUnit.GRAMS) "Gramy (g)" else "Mililitry (ml)")
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val unit = product.unitName
+            val unitGrams = product.unitGrams
+            if (unit != null && unitGrams != null) {
+                listOf(1, 2, 3).forEach { count ->
+                    val qty = unitGrams * count
+                    SuggestionChip(
+                        onClick = { amountText = formatGrams(qty) },
+                        label = { Text("$count ${unitLabel(unit, count)} (${formatQuantity(qty, selectedUnit == MeasureUnit.MILLILITERS)})") }
+                    )
+                }
+            }
+            val presets = if (selectedUnit == MeasureUnit.MILLILITERS) listOf(100.0, 200.0, 250.0, 500.0)
+            else listOf(50.0, 100.0, 200.0)
+            presets.forEach { qty ->
                 SuggestionChip(
-                    onClick = { gramsText = formatGrams(unitGrams * count) },
-                    label = { Text("$count ${unitLabel(unit, count)} (${formatGrams(unitGrams * count)} g)") }
+                    onClick = { amountText = formatGrams(qty) },
+                    label = { Text(formatQuantity(qty, selectedUnit == MeasureUnit.MILLILITERS)) }
                 )
             }
         }
-        listOf(50.0, 100.0, 200.0).forEach { g ->
-            SuggestionChip(onClick = { gramsText = formatGrams(g) }, label = { Text("${formatGrams(g)} g") })
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { input -> amountText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+            label = { Text(selectedUnit.quantityLabel) },
+            singleLine = true,
+            isError = amount == null || amount <= 0.0,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        if (preview != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${Math.round(preview.calories)} kcal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    MacroInlineRow(preview.protein, preview.carbs, preview.fat)
+                }
+            }
         }
-    }
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = gramsText,
-        onValueChange = { input -> gramsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
-        label = { Text("Ilość (g)") },
-        singleLine = true,
-        isError = grams == null || grams <= 0.0,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(Modifier.height(12.dp))
-    if (preview != null) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Row(
+        if (showWaterOption && selectedUnit == MeasureUnit.MILLILITERS && amount != null && amount > 0.0) {
+            Spacer(Modifier.height(10.dp))
+            val waterMl = Math.round(amount).toInt()
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = AppColors.waterContainer.copy(alpha = 0.7f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { countAsWater = !countAsWater }
             ) {
-                Text(
-                    "${Math.round(preview.calories)} kcal",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.width(14.dp))
-                MacroInlineRow(preview.protein, preview.carbs, preview.fat)
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = countAsWater, onCheckedChange = { countAsWater = it })
+                    Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = WaterColor, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Dolicz do dzisiejszej wody (+$waterMl ml)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = {
+                amount?.let { qty ->
+                    val addWater = if (showWaterOption && selectedUnit == MeasureUnit.MILLILITERS && countAsWater) {
+                        Math.round(qty).toInt().coerceAtLeast(0)
+                    } else 0
+                    onConfirm(qty, selectedUnit, addWater)
+                }
+            },
+            enabled = amount != null && amount > 0.0,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(confirmLabel) }
     }
-    Spacer(Modifier.height(16.dp))
-    Button(
-        onClick = { grams?.let(onConfirm) },
-        enabled = grams != null && grams > 0.0,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text(confirmLabel) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomProductStep(
     initialName: String,
@@ -523,6 +601,7 @@ private fun CustomProductStep(
     onScanNutritionLabel: (suspend (File) -> Result<NutritionLabelResult>)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName.replaceFirstChar { it.uppercase() }) }
+    var selectedUnit by rememberSaveable { mutableStateOf(MeasureUnit.GRAMS) }
     var kcal by rememberSaveable { mutableStateOf("") }
     var protein by rememberSaveable { mutableStateOf("") }
     var carbs by rememberSaveable { mutableStateOf("") }
@@ -552,6 +631,7 @@ private fun CustomProductStep(
                             if (res.name.isNotBlank() && res.name != "Produkt z etykiety" && res.name != "Pusty") {
                                 name = res.name
                             }
+                            selectedUnit = MeasureUnit.fromLiquid(res.isLiquid)
                             kcal = res.caloriesPer100g.toString()
                             protein = formatGrams(res.proteinPer100g)
                             carbs = formatGrams(res.carbsPer100g)
@@ -586,11 +666,26 @@ private fun CustomProductStep(
             Text("Własny produkt", style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            "Przepisz wartości odżywcze na 100 g z etykiety lub zeskanuj je ze zdjęcia. Produkt zapisze się w Twojej bazie.",
+            "Przepisz wartości odżywcze na ${selectedUnit.per100Label} z etykiety lub zeskanuj je ze zdjęcia. Produkt zapisze się w Twojej bazie.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp, bottom = 12.dp)
+            modifier = Modifier.padding(start = 12.dp, bottom = 10.dp)
         )
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        ) {
+            MeasureUnit.entries.forEachIndexed { index, unit ->
+                SegmentedButton(
+                    selected = selectedUnit == unit,
+                    onClick = { selectedUnit = unit },
+                    shape = SegmentedButtonDefaults.itemShape(index, MeasureUnit.entries.size)
+                ) {
+                    Text("Na ${unit.per100Label}")
+                }
+            }
+        }
         if (onScanNutritionLabel != null) {
             FilledTonalButton(
                 onClick = { pickPhotoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -649,7 +744,7 @@ private fun CustomProductStep(
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Kcal / 100 g", kcal, { kcal = it }, showErrors && kcalValue == null, Modifier.weight(1f))
+            NumberField("Kcal / ${selectedUnit.per100Label}", kcal, { kcal = it }, showErrors && kcalValue == null, Modifier.weight(1f))
             NumberField("Białko (g)", protein, { protein = it }, showErrors && proteinValue == null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
@@ -677,8 +772,16 @@ private fun CustomProductStep(
                 ) {
                     onSave(
                         FoodProduct(
-                            name.trim(), kcalValue, proteinValue, carbsValue, fatValue, barcode = barcode,
-                            fiber = parseDecimal(fiber), sugar = parseDecimal(sugar), salt = parseDecimal(salt)
+                            name = name.trim(),
+                            kcal = kcalValue,
+                            protein = proteinValue,
+                            carbs = carbsValue,
+                            fat = fatValue,
+                            barcode = barcode,
+                            fiber = parseDecimal(fiber),
+                            sugar = parseDecimal(sugar),
+                            salt = parseDecimal(salt),
+                            measureUnit = selectedUnit
                         )
                     )
                 }
@@ -740,7 +843,7 @@ fun IngredientAmountDialog(
                 OutlinedTextField(
                     value = gramsText,
                     onValueChange = { input -> gramsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
-                    label = { Text("Ilość (g)") },
+                    label = { Text(ingredient.measureUnit.quantityLabel) },
                     singleLine = true,
                     isError = grams == null || grams <= 0.0,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -773,7 +876,7 @@ fun IngredientRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(ingredient.name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                "${formatGrams(ingredient.grams)} g · ${Math.round(ingredient.calories)} kcal · " +
+                "${formatQuantity(ingredient.grams, ingredient.isLiquid)} · ${Math.round(ingredient.calories)} kcal · " +
                     "B ${formatGrams(ingredient.protein)} · W ${formatGrams(ingredient.carbs)} · T ${formatGrams(ingredient.fat)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

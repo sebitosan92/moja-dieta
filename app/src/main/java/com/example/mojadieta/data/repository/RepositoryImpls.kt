@@ -95,7 +95,8 @@ class ProductRepositoryImpl(private val dao: CustomProductDao) : ProductReposito
                 barcode = product.barcode,
                 fiber = product.fiber,
                 sugar = product.sugar,
-                salt = product.salt
+                salt = product.salt,
+                isLiquid = product.isLiquid
             )
         )
         return product.copy(name = product.name.trim(), customId = id)

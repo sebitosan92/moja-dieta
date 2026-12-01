@@ -71,7 +71,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
+import com.example.mojadieta.ui.theme.AppColors
+import com.example.mojadieta.ui.theme.WaterColor
 import com.example.mojadieta.ui.util.formatServings
 import com.example.mojadieta.ui.util.parseDecimal
 
@@ -90,7 +103,7 @@ fun AddMealSheet(
     onDismiss: () -> Unit,
     onRecipeSelected: (recipe: Recipe, mealType: MealType, servings: Double, imagePath: String?) -> Unit,
     onOpenProductPicker: (mealType: MealType, scan: Boolean) -> Unit,
-    onManualAdd: (name: String, mealType: MealType, calories: Int, protein: Double, carbs: Double, fat: Double, imagePath: String?, servings: Double) -> Unit
+    onManualAdd: (name: String, mealType: MealType, calories: Int, protein: Double, carbs: Double, fat: Double, imagePath: String?, servings: Double, addWaterMl: Int) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -103,7 +116,11 @@ fun AddMealSheet(
     var selectedRecipeId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedRecipe = recipes.firstOrNull { it.id == selectedRecipeId }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        palette = AuroraPalette.DIARY
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,7 +150,7 @@ fun AddMealSheet(
                 Spacer(Modifier.height(6.dp))
                 MealTypeChips(selected = mealType, onSelect = { mealType = it })
                 Spacer(Modifier.height(12.dp))
-                SecondaryTabRow(selectedTabIndex = tab) {
+                SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
                     Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Przepis") })
                     Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Produkt") })
                     Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Ręcznie") })
@@ -150,7 +167,7 @@ fun AddMealSheet(
 
                     1 -> {
                         Text(
-                            "Dodaj pojedynczy produkt z gramaturą – z bazy, ze skanu kodu kreskowego albo z internetu.",
+                            "Dodaj pojedynczy produkt w gramach (g) lub mililitrach (ml) – z bazy, ze skanu kodu kreskowego albo z internetu.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -174,8 +191,8 @@ fun AddMealSheet(
                         hasApiKey = hasApiKey,
                         onRecognizeMeal = onRecognizeMeal,
                         onRecognizeMealText = onRecognizeMealText,
-                        onSubmit = { name, kcal, p, c, f, img, servings ->
-                            onManualAdd(name, mealType, kcal, p, c, f, img, servings)
+                        onSubmit = { name, kcal, p, c, f, img, servings, addWaterMl ->
+                            onManualAdd(name, mealType, kcal, p, c, f, img, servings, addWaterMl)
                         }
                     )
                 }
@@ -287,14 +304,14 @@ private fun PortionStep(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ManualMealForm(
     imageStorage: ImageStorage,
     hasApiKey: Boolean = false,
     onRecognizeMeal: (suspend (String) -> Result<RecognizedMeal>)? = null,
     onRecognizeMealText: (suspend (String) -> Result<RecognizedMeal>)? = null,
-    onSubmit: (String, Int, Double, Double, Double, String?, Double) -> Unit
+    onSubmit: (String, Int, Double, Double, Double, String?, Double, Int) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var calories by rememberSaveable { mutableStateOf("") }
@@ -304,9 +321,11 @@ private fun ManualMealForm(
     var imagePath by rememberSaveable { mutableStateOf<String?>(null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
 
-    var portionMode by rememberSaveable { mutableStateOf("servings") } // "servings" albo "grams"
+    var portionMode by rememberSaveable { mutableStateOf("servings") } // "servings", "grams" albo "ml"
     var servingsText by rememberSaveable { mutableStateOf("1") }
     var gramsText by rememberSaveable { mutableStateOf("100") }
+    var mlText by rememberSaveable { mutableStateOf("250") }
+    var countAsWater by rememberSaveable { mutableStateOf(false) }
 
     var aiDescription by rememberSaveable { mutableStateOf("") }
     var showAiDescriptionField by rememberSaveable { mutableStateOf(false) }
@@ -373,11 +392,21 @@ private fun ManualMealForm(
 
     val servingsValue = parseDecimal(servingsText)?.takeIf { it > 0 && it <= 50 }
     val gramsValue = parseDecimal(gramsText)?.takeIf { it > 0 && it <= 5000 }
-    val portionValid = if (portionMode == "servings") servingsValue != null else gramsValue != null
+    val mlValue = parseDecimal(mlText)?.takeIf { it > 0 && it <= 5000 }
+    val portionValid = when (portionMode) {
+        "servings" -> servingsValue != null
+        "grams" -> gramsValue != null
+        else -> mlValue != null
+    }
 
     val servingsMultiplier = if (portionMode == "servings") (servingsValue ?: 1.0) else 1.0
     val gramsMultiplier = if (portionMode == "grams") ((gramsValue ?: 100.0) / 100.0) else 1.0
-    val effectiveMultiplier = if (portionMode == "servings") servingsMultiplier else gramsMultiplier
+    val mlMultiplier = if (portionMode == "ml") ((mlValue ?: 100.0) / 100.0) else 1.0
+    val effectiveMultiplier = when (portionMode) {
+        "servings" -> servingsMultiplier
+        "grams" -> gramsMultiplier
+        else -> mlMultiplier
+    }
 
     val calculatedCalories = Math.round((caloriesValue ?: 0) * effectiveMultiplier).toInt()
     val calculatedProtein = Math.round((proteinValue ?: 0.0) * effectiveMultiplier * 10.0) / 10.0
@@ -467,7 +496,11 @@ private fun ManualMealForm(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField(
-                label = if (portionMode == "grams") "kcal / 100 g" else "Kalorie (kcal)",
+                label = when (portionMode) {
+                    "grams" -> "kcal / 100 g"
+                    "ml" -> "kcal / 100 ml"
+                    else -> "Kalorie (kcal)"
+                },
                 value = calories,
                 onValueChange = { calories = it },
                 isError = showErrors && caloriesValue == null,
@@ -475,7 +508,11 @@ private fun ManualMealForm(
                 decimal = false
             )
             NumberField(
-                label = if (portionMode == "grams") "B / 100 g" else "Białko (g)",
+                label = when (portionMode) {
+                    "grams" -> "B / 100 g"
+                    "ml" -> "B / 100 ml"
+                    else -> "Białko (g)"
+                },
                 value = protein,
                 onValueChange = { protein = it },
                 isError = showErrors && proteinValue == null,
@@ -484,14 +521,22 @@ private fun ManualMealForm(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField(
-                label = if (portionMode == "grams") "W / 100 g" else "Węglowodany (g)",
+                label = when (portionMode) {
+                    "grams" -> "W / 100 g"
+                    "ml" -> "W / 100 ml"
+                    else -> "Węglowodany (g)"
+                },
                 value = carbs,
                 onValueChange = { carbs = it },
                 isError = showErrors && carbsValue == null,
                 modifier = Modifier.weight(1f)
             )
             NumberField(
-                label = if (portionMode == "grams") "T / 100 g" else "Tłuszcze (g)",
+                label = when (portionMode) {
+                    "grams" -> "T / 100 g"
+                    "ml" -> "T / 100 ml"
+                    else -> "Tłuszcze (g)"
+                },
                 value = fat,
                 onValueChange = { fat = it },
                 isError = showErrors && fatValue == null,
@@ -499,75 +544,130 @@ private fun ManualMealForm(
             )
         }
         Text(
-            if (portionMode == "grams") "Wartości odżywcze podaj w przeliczeniu na 100 g posiłku lub produktu."
-            else "Wartości odżywcze są opcjonalne – puste pola liczone są jako 0.",
+            when (portionMode) {
+                "grams" -> "Wartości odżywcze podaj w przeliczeniu na 100 g posiłku lub produktu."
+                "ml" -> "Wartości odżywcze podaj w przeliczeniu na 100 ml napoju lub posiłku."
+                else -> "Wartości odżywcze są opcjonalne – puste pola liczone są jako 0."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(Modifier.height(4.dp))
-        Text("Wielkość posiłku / porcja", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = portionMode == "servings",
-                onClick = { portionMode = "servings" },
-                label = { Text("Liczba porcji") }
-            )
-            FilterChip(
-                selected = portionMode == "grams",
-                onClick = { portionMode = "grams" },
-                label = { Text("Waga w gramach (g)") }
-            )
+        Text("Miara posiłku / porcja", style = MaterialTheme.typography.labelLarge)
+        val modes = listOf("servings" to "Porcje", "grams" to "Gramy (g)", "ml" to "Mililitry (ml)")
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            modes.forEachIndexed { index, (modeKey, modeLabel) ->
+                SegmentedButton(
+                    selected = portionMode == modeKey,
+                    onClick = { portionMode = modeKey },
+                    shape = SegmentedButtonDefaults.itemShape(index, modes.size)
+                ) {
+                    Text(modeLabel, maxLines = 1)
+                }
+            }
         }
 
-        if (portionMode == "servings") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0.5, 1.0, 1.5, 2.0, 3.0).forEach { value ->
-                    FilterChip(
-                        selected = parseDecimal(servingsText) == value,
-                        onClick = { servingsText = formatGrams(value) },
-                        label = { Text(if (value == 0.5) "½" else if (value == 1.5) "1½" else formatGrams(value)) }
-                    )
+        when (portionMode) {
+            "servings" -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.5, 1.0, 1.5, 2.0, 3.0).forEach { value ->
+                        FilterChip(
+                            selected = parseDecimal(servingsText) == value,
+                            onClick = { servingsText = formatGrams(value) },
+                            label = { Text(if (value == 0.5) "½" else if (value == 1.5) "1½" else formatGrams(value)) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = servingsText,
+                    onValueChange = { input -> servingsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(5) },
+                    label = { Text("Liczba porcji") },
+                    singleLine = true,
+                    isError = (showErrors || servingsText.isNotEmpty()) && servingsValue == null,
+                    supportingText = if ((showErrors || servingsText.isNotEmpty()) && servingsValue == null) {
+                        { Text("Podaj poprawną liczbę porcji (0.1 - 50)") }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            "grams" -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(50.0, 100.0, 150.0, 200.0, 250.0, 300.0).forEach { value ->
+                        FilterChip(
+                            selected = parseDecimal(gramsText) == value,
+                            onClick = { gramsText = formatGrams(value) },
+                            label = { Text("${formatGrams(value)} g") }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = gramsText,
+                    onValueChange = { input -> gramsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+                    label = { Text("Waga zjedzonej porcji (g)") },
+                    singleLine = true,
+                    isError = (showErrors || gramsText.isNotEmpty()) && gramsValue == null,
+                    supportingText = if ((showErrors || gramsText.isNotEmpty()) && gramsValue == null) {
+                        { Text("Podaj poprawną wagę w gramach (1 - 5000 g)") }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            else -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(50.0, 100.0, 150.0, 200.0, 250.0, 330.0, 500.0).forEach { value ->
+                        FilterChip(
+                            selected = parseDecimal(mlText) == value,
+                            onClick = { mlText = formatGrams(value) },
+                            label = { Text("${formatGrams(value)} ml") }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = mlText,
+                    onValueChange = { input -> mlText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+                    label = { Text("Objętość porcji (ml)") },
+                    singleLine = true,
+                    isError = (showErrors || mlText.isNotEmpty()) && mlValue == null,
+                    supportingText = if ((showErrors || mlText.isNotEmpty()) && mlValue == null) {
+                        { Text("Podaj poprawną objętość (1 - 5000 ml)") }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (mlValue != null) {
+                    val waterMl = Math.round(mlValue).toInt()
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = AppColors.waterContainer.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { countAsWater = !countAsWater }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = countAsWater, onCheckedChange = { countAsWater = it })
+                            Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = WaterColor, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Dolicz do dzisiejszej wody (+$waterMl ml)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
-            OutlinedTextField(
-                value = servingsText,
-                onValueChange = { input -> servingsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(5) },
-                label = { Text("Liczba porcji") },
-                singleLine = true,
-                isError = (showErrors || servingsText.isNotEmpty()) && servingsValue == null,
-                supportingText = if ((showErrors || servingsText.isNotEmpty()) && servingsValue == null) {
-                    { Text("Podaj poprawną liczbę porcji (0.1 - 50)") }
-                } else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(50.0, 100.0, 150.0, 200.0, 250.0, 300.0).forEach { value ->
-                    FilterChip(
-                        selected = parseDecimal(gramsText) == value,
-                        onClick = { gramsText = formatGrams(value) },
-                        label = { Text("${formatGrams(value)} g") }
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = gramsText,
-                onValueChange = { input -> gramsText = input.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
-                label = { Text("Waga zjedzonej porcji (g)") },
-                singleLine = true,
-                isError = (showErrors || gramsText.isNotEmpty()) && gramsValue == null,
-                supportingText = if ((showErrors || gramsText.isNotEmpty()) && gramsValue == null) {
-                    { Text("Podaj poprawną wagę w gramach (1 - 5000 g)") }
-                } else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth()
-            )
         }
 
         val showSummaryCard = (portionMode == "servings" && servingsMultiplier != 1.0) ||
-                (portionMode == "grams" && gramsMultiplier != 1.0)
+                (portionMode == "grams" && gramsMultiplier != 1.0) ||
+                (portionMode == "ml" && mlMultiplier != 1.0)
 
         if (showSummaryCard && (caloriesValue ?: 0) > 0) {
             Card(
@@ -587,8 +687,11 @@ private fun ManualMealForm(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            if (portionMode == "servings") "Po przeliczeniu (${formatServings(servingsMultiplier)})"
-                            else "Po przeliczeniu (${formatGrams(parseDecimal(gramsText) ?: 100.0)} g)",
+                            when (portionMode) {
+                                "servings" -> "Po przeliczeniu (${formatServings(servingsMultiplier)})"
+                                "grams" -> "Po przeliczeniu (${formatGrams(parseDecimal(gramsText) ?: 100.0)} g)"
+                                else -> "Po przeliczeniu (${formatGrams(parseDecimal(mlText) ?: 100.0)} ml)"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -664,14 +767,16 @@ private fun ManualMealForm(
             onClick = {
                 showErrors = true
                 if (!nameError && caloriesValue != null && proteinValue != null && carbsValue != null && fatValue != null && portionValid) {
-                    val finalName = if (portionMode == "grams") {
-                        val g = gramsValue ?: 100.0
-                        "$name (${formatGrams(g)} g)"
-                    } else {
-                        name
+                    val finalName = when (portionMode) {
+                        "grams" -> "$name (${formatGrams(gramsValue ?: 100.0)} g)"
+                        "ml" -> "$name (${formatGrams(mlValue ?: 100.0)} ml)"
+                        else -> name
                     }
                     val finalServings = if (portionMode == "servings") (servingsValue ?: 1.0) else 1.0
-                    onSubmit(finalName, calculatedCalories, calculatedProtein, calculatedCarbs, calculatedFat, imagePath, finalServings)
+                    val addWater = if (portionMode == "ml" && countAsWater) {
+                        Math.round(mlValue ?: 0.0).toInt().coerceAtLeast(0)
+                    } else 0
+                    onSubmit(finalName, calculatedCalories, calculatedProtein, calculatedCarbs, calculatedFat, imagePath, finalServings, addWater)
                 }
             },
             modifier = Modifier

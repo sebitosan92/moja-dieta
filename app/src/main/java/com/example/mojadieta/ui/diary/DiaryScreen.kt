@@ -1,12 +1,21 @@
 package com.example.mojadieta.ui.diary
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
@@ -17,12 +26,12 @@ import com.example.mojadieta.ui.recipes.IngredientPickerSheet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -38,14 +47,23 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mojadieta.domain.model.MealType
 import com.example.mojadieta.ui.AppViewModelProvider
-import com.example.mojadieta.ui.components.WeekSelector
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.DateJumpDialog
+import com.example.mojadieta.ui.components.GlassExtendedFab
+import com.example.mojadieta.ui.components.GlassIconButton
+import com.example.mojadieta.ui.components.WeekSelector
+import com.example.mojadieta.ui.theme.LocalBottomBarPadding
 import com.example.mojadieta.ui.util.fullPolishDate
 import java.time.LocalDate
 
@@ -118,61 +136,99 @@ fun DiaryScreen(
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Dziennik")
-                        Text(
-                            text = if (state.selectedDate == LocalDate.now()) "Dzisiaj · ${state.selectedDate.fullPolishDate()}"
-                            else state.selectedDate.fullPolishDate(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    if (state.selectedDate != LocalDate.now()) {
-                        TextButton(onClick = viewModel::goToToday) { Text("Dziś") }
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz dzień z kalendarza")
-                    }
-                    IconButton(onClick = onOpenProfile) {
-                        Icon(Icons.Outlined.Person, contentDescription = "Mój profil i cele")
-                    }
-                    var menu by rememberSaveable { mutableStateOf(false) }
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = "Więcej")
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Powtórz wczorajszy dzień") }, onClick = { menu = false; viewModel.repeatYesterday() })
-                        DropdownMenuItem(text = { Text("Statystyki") }, onClick = { menu = false; onOpenStats() })
-                        DropdownMenuItem(text = { Text("Lista zakupów") }, onClick = { menu = false; onOpenShopping() })
-                        DropdownMenuItem(text = { Text("Ustawienia") }, onClick = { menu = false; onOpenSettings() })
-                        DropdownMenuItem(text = { Text("O aplikacji") }, onClick = { menu = false; onOpenAbout() })
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { addMealFor = MealType.BREAKFAST },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text("Dodaj posiłek") }
-            )
-        }
-    ) { padding ->
+    val bottomBarPad = LocalBottomBarPadding.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop()
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = {
+                SnackbarHost(
+                    snackbar,
+                    modifier = Modifier.padding(bottom = bottomBarPad)
+                )
+            },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showDatePicker = true }
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(
+                                "Dziennik",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (state.selectedDate == LocalDate.now()) "Dzisiaj · ${state.selectedDate.fullPolishDate()}"
+                                    else state.selectedDate.fullPolishDate(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (state.selectedDate != LocalDate.now()) {
+                            FilledTonalButton(
+                                onClick = viewModel::goToToday,
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp).padding(end = 6.dp)
+                            ) { Text("Dziś", style = MaterialTheme.typography.labelMedium) }
+                        }
+                        GlassIconButton(onClick = onOpenProfile) {
+                            Icon(Icons.Outlined.Person, contentDescription = "Mój profil i cele", modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        var menu by rememberSaveable { mutableStateOf(false) }
+                        Box {
+                            GlassIconButton(onClick = { menu = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "Więcej", modifier = Modifier.size(20.dp))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Powtórz wczorajszy dzień") }, onClick = { menu = false; viewModel.repeatYesterday() })
+                                DropdownMenuItem(text = { Text("Statystyki") }, onClick = { menu = false; onOpenStats() })
+                                DropdownMenuItem(text = { Text("Lista zakupów") }, onClick = { menu = false; onOpenShopping() })
+                                DropdownMenuItem(text = { Text("Ustawienia") }, onClick = { menu = false; onOpenSettings() })
+                                DropdownMenuItem(text = { Text("O aplikacji") }, onClick = { menu = false; onOpenAbout() })
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            },
+            floatingActionButton = {
+                GlassExtendedFab(
+                    text = "Dodaj posiłek",
+                    icon = Icons.Outlined.Add,
+                    onClick = { addMealFor = MealType.BREAKFAST },
+                    palette = AuroraPalette.DIARY,
+                    modifier = Modifier.padding(bottom = bottomBarPad)
+                )
+            }
+        ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 88.dp
+                bottom = padding.calculateBottomPadding() + bottomBarPad + 88.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -231,6 +287,7 @@ fun DiaryScreen(
             }
         }
     }
+    }
 
     addMealFor?.let { mealType ->
         AddMealSheet(
@@ -250,8 +307,8 @@ fun DiaryScreen(
                 productPickerScan = scan
                 productPickerFor = type
             },
-            onManualAdd = { name, type, kcal, protein, carbs, fat, imagePath, servings ->
-                viewModel.addManualMeal(name, type, kcal, protein, carbs, fat, imagePath, servings)
+            onManualAdd = { name, type, kcal, protein, carbs, fat, imagePath, servings, addWaterMl ->
+                viewModel.addManualMeal(name, type, kcal, protein, carbs, fat, imagePath, servings, addWaterMl)
                 addMealFor = null
             }
         )
@@ -262,13 +319,14 @@ fun DiaryScreen(
             products = products,
             lookup = viewModel.productLookup,
             onDismiss = { productPickerFor = null },
-            onAdd = { product, grams ->
-                viewModel.addProductMeal(product, grams, mealType)
+            onAdd = { product, grams, unit, addWaterMl ->
+                viewModel.addProductMeal(product, grams, mealType, unit, addWaterMl)
                 productPickerFor = null
             },
             title = "Dodaj produkt · ${mealType.label}",
             confirmLabel = "Dodaj do dziennika",
             startWithScanner = productPickerScan,
+            showWaterOption = true,
             recentNames = recentProducts.map { it.name },
             favoriteNames = favoriteProducts.map { it.name },
             onToggleFavorite = { viewModel.toggleFavoriteProduct(it.name) },

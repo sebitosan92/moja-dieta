@@ -67,6 +67,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mojadieta.domain.model.RecipeCategory
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,24 +99,29 @@ fun RecipeEditScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (form.isEditing) "Edytuj przepis" else "Nowy przepis") },
-                navigationIcon = {
-                    IconButton(onClick = tryExit) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.save(onSaved = onBack) }, enabled = !form.isSaving) {
-                        Icon(Icons.Filled.Check, contentDescription = "Zapisz")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.RECIPES)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(if (form.isEditing) "Edytuj przepis" else "Nowy przepis") },
+                    navigationIcon = {
+                        IconButton(onClick = tryExit) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.save(onSaved = onBack) }, enabled = !form.isSaving) {
+                            Icon(Icons.Filled.Check, contentDescription = "Zapisz")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
+        ) { padding ->
         if (form.isLoading) {
             Box(
                 modifier = Modifier
@@ -124,6 +132,7 @@ fun RecipeEditScreen(
         } else {
             RecipeForm(form = form, viewModel = viewModel, onBack = onBack, padding = padding)
         }
+    }
     }
 }
 
@@ -261,9 +270,10 @@ private fun IngredientsSection(form: RecipeFormState, viewModel: RecipeEditViewM
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var editIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Składniki", style = MaterialTheme.typography.titleMedium)
@@ -306,8 +316,8 @@ private fun IngredientsSection(form: RecipeFormState, viewModel: RecipeEditViewM
             products = products,
             lookup = viewModel.productLookup,
             onDismiss = { showPicker = false },
-            onAdd = { product, grams ->
-                viewModel.addIngredient(product, grams)
+            onAdd = { product, amount, unit, _ ->
+                viewModel.addIngredient(product, amount, unit)
                 showPicker = false
             }
         )
@@ -330,9 +340,10 @@ private fun IngredientsSection(form: RecipeFormState, viewModel: RecipeEditViewM
 @Composable
 private fun NutritionSection(form: RecipeFormState, viewModel: RecipeEditViewModel) {
     val showErrors = form.showErrors
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Wartości odżywcze", style = MaterialTheme.typography.titleMedium)

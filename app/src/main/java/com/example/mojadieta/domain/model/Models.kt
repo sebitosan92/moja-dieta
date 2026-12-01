@@ -107,9 +107,19 @@ data class Note(
     val updatedAt: Long
 )
 
+/** Jednostka podstawowa produktu / składnika (wartości odżywcze podawane są na 100 g albo 100 ml). */
+enum class MeasureUnit(val suffix: String, val per100Label: String, val quantityLabel: String) {
+    GRAMS("g", "100 g", "Ilość (g)"),
+    MILLILITERS("ml", "100 ml", "Ilość (ml)");
+
+    companion object {
+        fun fromLiquid(isLiquid: Boolean): MeasureUnit = if (isLiquid) MILLILITERS else GRAMS
+    }
+}
+
 /**
- * Produkt spożywczy z wartościami na 100 g.
- * [unitName]/[unitGrams] – typowa porcja, np. „szt.” = 50 g dla jajka.
+ * Produkt spożywczy z wartościami na 100 g lub 100 ml.
+ * [unitName]/[unitGrams] – typowa porcja, np. „szt.” = 50 g dla jajka lub „szklanka” = 250 ml dla mleka.
  */
 data class FoodProduct(
     val name: String,
@@ -121,17 +131,19 @@ data class FoodProduct(
     val unitGrams: Double? = null,
     val customId: Long? = null,
     val barcode: String? = null,
-    /** Na 100 g; null = brak danych. */
+    /** Na 100 g/ml; null = brak danych. */
     val fiber: Double? = null,
     val sugar: Double? = null,
     val salt: Double? = null,
     /** Dział sklepu do listy zakupów, np. „Warzywa”. */
-    val group: String? = null
+    val group: String? = null,
+    val measureUnit: MeasureUnit = MeasureUnit.GRAMS
 ) {
     val isCustom: Boolean get() = customId != null
+    val isLiquid: Boolean get() = measureUnit == MeasureUnit.MILLILITERS
 }
 
-/** Składnik przepisu z gramaturą. Wartości na 100 g są zapisane jako kopia z chwili dodania. */
+/** Składnik przepisu z gramaturą lub objętością. Wartości na 100 g/ml są zapisane jako kopia z chwili dodania. */
 data class RecipeIngredient(
     val id: Long = 0,
     val name: String,
@@ -142,8 +154,10 @@ data class RecipeIngredient(
     val fat100: Double,
     val fiber100: Double? = null,
     val sugar100: Double? = null,
-    val salt100: Double? = null
+    val salt100: Double? = null,
+    val measureUnit: MeasureUnit = MeasureUnit.GRAMS
 ) {
+    val isLiquid: Boolean get() = measureUnit == MeasureUnit.MILLILITERS
     val calories: Double get() = kcal100 * grams / 100.0
     val protein: Double get() = protein100 * grams / 100.0
     val carbs: Double get() = carbs100 * grams / 100.0
@@ -153,7 +167,11 @@ data class RecipeIngredient(
     val salt: Double? get() = salt100?.times(grams / 100.0)
 
     companion object {
-        fun from(product: FoodProduct, grams: Double) = RecipeIngredient(
+        fun from(
+            product: FoodProduct,
+            grams: Double,
+            unitOverride: MeasureUnit = product.measureUnit
+        ) = RecipeIngredient(
             name = product.name,
             grams = grams,
             kcal100 = product.kcal,
@@ -162,7 +180,8 @@ data class RecipeIngredient(
             fat100 = product.fat,
             fiber100 = product.fiber,
             sugar100 = product.sugar,
-            salt100 = product.salt
+            salt100 = product.salt,
+            measureUnit = unitOverride
         )
     }
 }

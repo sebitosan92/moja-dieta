@@ -1,10 +1,14 @@
 package com.example.mojadieta.ui.shopping
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -39,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,8 +58,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import com.example.mojadieta.ui.theme.AppColors
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,7 +74,11 @@ import com.example.mojadieta.data.food.FoodCatalog
 import com.example.mojadieta.data.repository.ShoppingRepository
 import com.example.mojadieta.domain.model.ShoppingItem
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.EmptyState
+import com.example.mojadieta.ui.components.GlassTile
+import com.example.mojadieta.ui.components.HeroGlassOrbs
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.plural
 import com.example.mojadieta.ui.util.startOfWeek
@@ -134,70 +149,166 @@ fun ShoppingScreen(
     })
     val checkedCount = items.count { it.checked }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Lista zakupów") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
-                },
-                actions = {
-                    IconButton(onClick = { showAdd = true }) { Icon(Icons.Outlined.Add, contentDescription = "Dodaj pozycję") }
-                    IconButton(
-                        enabled = items.any { !it.checked },
-                        onClick = {
-                            val send = Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, ShoppingRepository.shareText(items))
-                            context.startActivity(Intent.createChooser(send, "Udostępnij listę zakupów"))
-                        }
-                    ) { Icon(Icons.Outlined.Share, contentDescription = "Udostępnij listę") }
-                    IconButton(onClick = { confirmClear = true }, enabled = items.isNotEmpty()) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = "Wyczyść listę")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 32.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "generate") {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Z planera posiłków", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Sumujemy składniki zaplanowanych przepisów (1 posiłek = 1 porcja) i grupujemy według działów sklepu. " +
-                                "Pozycje dodane ręcznie zostają.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.horizontalScroll(rememberScrollState())
-                        ) {
-                            ShoppingRange.entries.forEach { option ->
-                                FilterChip(selected = option == range, onClick = { range = option }, label = { Text(option.label, maxLines = 1) })
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.SHOPPING)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = { Text("Lista zakupów") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
+                    },
+                    actions = {
+                        IconButton(onClick = { showAdd = true }) { Icon(Icons.Outlined.Add, contentDescription = "Dodaj pozycję") }
+                        IconButton(
+                            enabled = items.any { !it.checked },
+                            onClick = {
+                                val send = Intent(Intent.ACTION_SEND)
+                                    .setType("text/plain")
+                                    .putExtra(Intent.EXTRA_TEXT, ShoppingRepository.shareText(items))
+                                context.startActivity(Intent.createChooser(send, "Udostępnij listę zakupów"))
                             }
+                        ) { Icon(Icons.Outlined.Share, contentDescription = "Udostępnij listę") }
+                        IconButton(onClick = { confirmClear = true }, enabled = items.isNotEmpty()) {
+                            Icon(Icons.Outlined.DeleteSweep, contentDescription = "Wyczyść listę")
                         }
-                        FilledTonalButton(onClick = { viewModel.generate(range) }) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (items.any { !it.manual }) "Utwórz od nowa" else "Utwórz listę")
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 32.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "generate") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(AppColors.heroGradientStart, AppColors.heroGradientEnd)
+                                )
+                            )
+                            .border(
+                                BorderStroke(
+                                    1.2.dp,
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.55f),
+                                            Color.White.copy(alpha = 0.14f)
+                                        )
+                                    )
+                                ),
+                                RoundedCornerShape(26.dp)
+                            )
+                    ) {
+                        HeroGlassOrbs(modifier = Modifier.matchParentSize())
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                GlassTile(
+                                    shape = RoundedCornerShape(12.dp),
+                                    topAlpha = 0.28f,
+                                    bottomAlpha = 0.14f,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Outlined.ShoppingCart,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "Z planera posiłków",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                            Text(
+                                "Sumujemy składniki zaplanowanych przepisów (1 posiłek = 1 porcja) i grupujemy według działów sklepu. " +
+                                    "Pozycje dodane ręcznie zostają.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.horizontalScroll(rememberScrollState())
+                            ) {
+                                ShoppingRange.entries.forEach { option ->
+                                    val selected = option == range
+                                    if (selected) {
+                                        Surface(
+                                            onClick = { range = option },
+                                            shape = RoundedCornerShape(12.dp),
+                                            shadowElevation = 0.dp,
+                                            color = Color.White
+                                        ) {
+                                            Text(
+                                                option.label,
+                                                maxLines = 1,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AppColors.heroGradientStart,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    } else {
+                                        GlassTile(
+                                            shape = RoundedCornerShape(12.dp),
+                                            topAlpha = 0.22f,
+                                            bottomAlpha = 0.10f,
+                                            onClick = { range = option }
+                                        ) {
+                                            Text(
+                                                option.label,
+                                                maxLines = 1,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Surface(
+                                onClick = { viewModel.generate(range) },
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 0.dp,
+                                color = Color.White
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = AppColors.heroGradientStart, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        if (items.any { !it.manual }) "Utwórz od nowa" else "Utwórz listę",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AppColors.heroGradientStart
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
             if (items.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
@@ -222,8 +333,10 @@ fun ShoppingScreen(
                 grouped.forEach { (group, list) ->
                     item(key = "g_$group") {
                         Card(
-                            shape = MaterialTheme.shapes.large,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                            border = BorderStroke(1.dp, AppColors.cardBorder),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                                 Text(
@@ -242,6 +355,7 @@ fun ShoppingScreen(
                 }
             }
         }
+    }
     }
 
     if (showAdd) {

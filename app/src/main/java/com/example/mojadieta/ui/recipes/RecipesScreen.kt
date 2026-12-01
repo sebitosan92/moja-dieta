@@ -2,6 +2,10 @@ package com.example.mojadieta.ui.recipes
 
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,17 +21,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Card
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.GlassFab
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
+import com.example.mojadieta.ui.components.GlassTile
+import com.example.mojadieta.ui.components.HeroGlassOrbs
 import com.example.mojadieta.ui.components.StoredPhoto
+import com.example.mojadieta.ui.theme.AppColors
+import com.example.mojadieta.ui.theme.LocalBottomBarPadding
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -82,120 +97,228 @@ fun RecipesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showFridgeSheet by rememberSaveable { mutableStateOf(false) }
+    val bottomBarPad = LocalBottomBarPadding.current
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Baza przepisów") },
-                actions = {
-                    TextButton(onClick = { showFridgeSheet = true }) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Lodówka AI")
-                    }
-                    TextButton(onClick = onImport) {
-                        Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Importuj")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onAddRecipe) {
-                Icon(Icons.Outlined.Add, contentDescription = "Dodaj przepis")
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.RECIPES)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                "Przepisy",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "${state.totalCount} zapisanych dań",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    actions = {
+                        FilledTonalButton(
+                            onClick = onImport,
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(36.dp).padding(end = 8.dp)
+                        ) {
+                            Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Importuj", style = MaterialTheme.typography.labelMedium)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            },
+            floatingActionButton = {
+                GlassFab(
+                    icon = Icons.Outlined.Add,
+                    contentDescription = "Dodaj przepis",
+                    onClick = onAddRecipe,
+                    palette = AuroraPalette.RECIPES,
+                    modifier = Modifier.padding(bottom = bottomBarPad)
+                )
             }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = viewModel::onQueryChange,
+        ) { padding ->
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                singleLine = true,
-                placeholder = { Text("Szukaj po nazwie…") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Wyczyść")
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
+            ) {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = viewModel::onQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    singleLine = true,
+                    placeholder = { Text("Szukaj przepisu…") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Wyczyść")
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(26.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.56f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.78f),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.90f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(AppColors.aiGradientStart, AppColors.aiGradientEnd)
+                            )
+                        )
+                        .border(
+                            BorderStroke(
+                                1.2.dp,
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.55f),
+                                        Color.White.copy(alpha = 0.14f)
+                                    )
+                                )
+                            ),
+                            RoundedCornerShape(22.dp)
+                        )
+                        .clickable { showFridgeSheet = true }
+                ) {
+                    HeroGlassOrbs(modifier = Modifier.matchParentSize())
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GlassTile(
+                            shape = RoundedCornerShape(12.dp),
+                            topAlpha = 0.28f,
+                            bottomAlpha = 0.14f,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Lodówka AI",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                "Zaproponuj dania ze składników w domu",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        GlassTile(
+                            shape = RoundedCornerShape(12.dp),
+                            topAlpha = 0.30f,
+                            bottomAlpha = 0.16f
+                        ) {
+                            Text(
+                                "Generuj",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
                         }
                     }
-                },
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                )
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = state.favoritesOnly,
-                        onClick = viewModel::toggleFavoritesOnly,
-                        label = { Text("Ulubione") },
-                        leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                    )
                 }
-                item {
-                    FilterChip(
-                        selected = state.category == null,
-                        onClick = { viewModel.onCategorySelected(null) },
-                        label = { Text("Wszystkie") }
-                    )
-                }
-                items(RecipeCategory.entries) { category ->
-                    FilterChip(
-                        selected = state.category == category,
-                        onClick = { viewModel.onCategorySelected(category) },
-                        label = { Text(category.label) }
-                    )
-                }
-            }
-            if (state.allTags.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(10.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(state.allTags) { tag ->
+                    item {
                         FilterChip(
-                            selected = state.tag == tag,
-                            onClick = { viewModel.onTagSelected(tag) },
-                            label = { Text("#$tag") }
+                            selected = state.favoritesOnly,
+                            onClick = viewModel::toggleFavoritesOnly,
+                            label = { Text("Ulubione") },
+                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.category == null,
+                            onClick = { viewModel.onCategorySelected(null) },
+                            label = { Text("Wszystkie") }
+                        )
+                    }
+                    items(RecipeCategory.entries) { category ->
+                        FilterChip(
+                            selected = state.category == category,
+                            onClick = { viewModel.onCategorySelected(category) },
+                            label = { Text(category.label) }
                         )
                     }
                 }
-            }
-            if (!state.isLoading && state.recipes.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Outlined.Restaurant,
-                    title = if (state.totalCount == 0) "Brak przepisów" else "Nic nie znaleziono",
-                    message = if (state.totalCount == 0) "Dodaj pierwszy przepis przyciskiem +."
-                    else "Zmień frazę wyszukiwania, kategorię lub filtr."
-                )
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(state.recipes, key = { it.id }) { recipe ->
-                        RecipeCard(
-                            recipe = recipe,
-                            onClick = { onRecipeClick(recipe.id) },
-                            onToggleFavorite = { viewModel.toggleFavorite(recipe) }
-                        )
+                if (state.allTags.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.allTags) { tag ->
+                            FilterChip(
+                                selected = state.tag == tag,
+                                onClick = { viewModel.onTagSelected(tag) },
+                                label = { Text("#$tag") }
+                            )
+                        }
+                    }
+                }
+                if (!state.isLoading && state.recipes.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Outlined.Restaurant,
+                        title = if (state.totalCount == 0) "Brak przepisów" else "Nic nie znaleziono",
+                        message = if (state.totalCount == 0) "Dodaj pierwszy przepis przyciskiem +."
+                        else "Zmień frazę wyszukiwania, kategorię lub filtr.",
+                        modifier = Modifier.padding(bottom = bottomBarPad)
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = padding.calculateBottomPadding() + bottomBarPad + 88.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(state.recipes, key = { it.id }) { recipe ->
+                            RecipeCard(
+                                recipe = recipe,
+                                onClick = { onRecipeClick(recipe.id) },
+                                onToggleFavorite = { viewModel.toggleFavorite(recipe) }
+                            )
+                        }
                     }
                 }
             }
@@ -214,34 +337,36 @@ fun RecipesScreen(
 
 @Composable
 private fun RecipeCard(recipe: Recipe, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
-    Card(
+    GlassCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (recipe.imagePath != null) {
                 StoredPhoto(
                     recipe.imagePath,
                     modifier = Modifier
-                        .size(64.dp)
-                        .clip(MaterialTheme.shapes.medium)
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(16.dp))
                 )
             } else {
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(64.dp)
+                    modifier = Modifier.size(72.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Outlined.Restaurant,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
@@ -251,36 +376,71 @@ private fun RecipeCard(recipe: Recipe, onClick: () -> Unit, onToggleFavorite: ()
                 Text(
                     recipe.name,
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    (listOf(recipe.category.label) + recipe.tags.take(3).map { "#$it" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            recipe.category.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (recipe.tags.isNotEmpty()) {
+                        Text(
+                            recipe.tags.take(2).joinToString(" ") { "#$it" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 MacroInlineRow(recipe.protein, recipe.carbs, recipe.fat)
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
                     Icon(
                         if (recipe.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                         contentDescription = if (recipe.favorite) "Usuń z ulubionych" else "Dodaj do ulubionych",
                         tint = if (recipe.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(
-                    Icons.Outlined.LocalFireDepartment,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text("${recipe.calories}", style = MaterialTheme.typography.titleMedium)
-                Text("kcal", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(2.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "${recipe.calories}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Text(
+                            "kcal",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
+                }
             }
         }
     }
@@ -302,7 +462,11 @@ private fun FridgeRecipeSheet(
     var savedTitles by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        palette = AuroraPalette.RECIPES
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -395,7 +559,8 @@ private fun FridgeRecipeSheet(
                     suggestions.forEach { recipe ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            shape = MaterialTheme.shapes.medium,
+                            shape = RoundedCornerShape(22.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

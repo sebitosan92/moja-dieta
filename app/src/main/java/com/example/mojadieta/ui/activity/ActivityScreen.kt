@@ -1,8 +1,13 @@
 package com.example.mojadieta.ui.activity
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +25,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
@@ -61,6 +69,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -92,7 +101,16 @@ import com.example.mojadieta.domain.model.ActivityEntry
 import com.example.mojadieta.domain.model.ActivityTemplate
 import com.example.mojadieta.domain.model.ActivityType
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.DateJumpDialog
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.GlassExtendedFab
+import com.example.mojadieta.ui.components.GlassIconButton
+import com.example.mojadieta.ui.components.GlassTile
+import com.example.mojadieta.ui.components.HeroGlassOrbs
+import com.example.mojadieta.ui.theme.AppColors
+import com.example.mojadieta.ui.theme.LocalBottomBarPadding
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.formatClock
 import com.example.mojadieta.ui.util.formatGrams
@@ -168,33 +186,62 @@ fun ActivityScreen(
         onPauseOrDispose { }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Aktywność") },
-                actions = {
-                    if (state.hc.connected) {
-                        IconButton(onClick = { viewModel.sync() }, enabled = !state.hc.syncing) {
-                            if (state.hc.syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Outlined.Sync, contentDescription = "Synchronizuj z Health Connect")
+    val bottomBarPad = LocalBottomBarPadding.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.ACTIVITY)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = {
+                SnackbarHost(
+                    snackbar,
+                    modifier = Modifier.padding(bottom = bottomBarPad)
+                )
+            },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                "Aktywność",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Treningi, kroki i cel WHO",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz dzień")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
+                    },
+                    actions = {
+                        if (state.hc.connected) {
+                            GlassIconButton(onClick = { if (!state.hc.syncing) viewModel.sync() }) {
+                                if (state.hc.syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                else Icon(Icons.Outlined.Sync, contentDescription = "Synchronizuj z Health Connect", modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        GlassIconButton(onClick = { showDatePicker = true }) {
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz dzień", modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            GlassExtendedFab(
+                text = "Dodaj trening",
+                icon = Icons.Outlined.Add,
                 onClick = {
                     editing = null
                     showEditor = true
                 },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text("Dodaj trening") }
+                palette = AuroraPalette.ACTIVITY,
+                modifier = Modifier.padding(bottom = bottomBarPad)
             )
         }
     ) { padding ->
@@ -204,7 +251,7 @@ fun ActivityScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 96.dp
+                bottom = padding.calculateBottomPadding() + bottomBarPad + 88.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -265,6 +312,7 @@ fun ActivityScreen(
             item(key = "info") { InfoNote() }
         }
     }
+    }
 
     if (showEditor) {
         ActivityEditorSheet(
@@ -307,78 +355,125 @@ fun ActivityScreen(
 @Composable
 private fun DayNavigator(date: LocalDate, onPrevious: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
     val today = LocalDate.now()
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = onPrevious) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Poprzedni dzień") }
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                when (date) {
-                    today -> "Dzisiaj"
-                    today.minusDays(1) -> "Wczoraj"
-                    else -> date.fullDayName()
-                },
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(date.dayMonth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (date != today) {
-            TextButton(onClick = onToday) { Text("Dziś") }
-        }
-        IconButton(onClick = onNext, enabled = date.isBefore(today)) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = "Następny dzień")
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.36f
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            GlassIconButton(onClick = onPrevious, size = 36.dp) {
+                Icon(Icons.Filled.ChevronLeft, contentDescription = "Poprzedni dzień", modifier = Modifier.size(20.dp))
+            }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    when (date) {
+                        today -> "Dzisiaj"
+                        today.minusDays(1) -> "Wczoraj"
+                        else -> date.fullDayName()
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(date.dayMonth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (date != today) {
+                TextButton(onClick = onToday) { Text("Dziś") }
+            }
+            GlassIconButton(onClick = { if (date.isBefore(today)) onNext() }, size = 36.dp) {
+                Icon(
+                    Icons.Filled.ChevronRight,
+                    contentDescription = "Następny dzień",
+                    tint = if (date.isBefore(today)) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun DayCard(state: ActivityUiState) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Stat("Spalone (treningi)", "${state.dayCalories} kcal", Modifier.weight(1f))
-                Stat("Czas", formatMinutes(state.dayMinutes), Modifier.weight(1f))
-                Stat(
-                    "Treningi",
-                    "${state.entries.size}",
-                    Modifier.weight(0.7f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(AppColors.heroGradientStart, AppColors.heroGradientEnd)
                 )
+            )
+            .border(
+                BorderStroke(
+                    1.2.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.14f)
+                        )
+                    )
+                ),
+                RoundedCornerShape(28.dp)
+            )
+    ) {
+        HeroGlassOrbs(modifier = Modifier.matchParentSize())
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Stat("Spalone", "${state.dayCalories} kcal", Modifier.weight(1f))
+                Stat("Czas", formatMinutes(state.dayMinutes), Modifier.weight(1f))
+                Stat("Treningi", "${state.entries.size}", Modifier.weight(0.75f))
             }
             val steps = state.steps?.steps ?: 0
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val animatedStepsProgress by animateFloatAsState(
+                targetValue = (steps.toFloat() / state.stepsGoal.coerceAtLeast(1)).coerceIn(0f, 1f),
+                animationSpec = spring(stiffness = Spring.StiffnessLow),
+                label = "stepsProgress"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Kroki", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        "Kroki dzisiaj",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.weight(1f)
+                    )
                     Text(
                         "${formatThousands(steps)} / ${formatThousands(state.stepsGoal)}",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
                 LinearProgressIndicator(
-                    progress = { (steps.toFloat() / state.stepsGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    progress = { animatedStepsProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(CircleShape),
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.25f)
                 )
                 state.steps?.let { s ->
                     val parts = buildList {
                         if (s.distanceKm > 0) add("${formatGrams(s.distanceKm)} km")
-                        if (s.activeCalories > 0) add("aktywne kalorie z opaski/telefonu: ${s.activeCalories} kcal")
+                        if (s.activeCalories > 0) add("aktywne z opaski: ${s.activeCalories} kcal")
                     }
                     if (parts.isNotEmpty()) {
                         Text(
                             parts.joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
                 } ?: if (!state.hc.connected) {
                     Text(
                         "Kroki pojawią się po połączeniu z Health Connect.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = Color.White.copy(alpha = 0.85f)
                     )
                 } else Unit
             }
@@ -388,9 +483,17 @@ private fun DayCard(state: ActivityUiState) {
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+    GlassTile(
+        shape = RoundedCornerShape(16.dp),
+        topAlpha = 0.24f,
+        bottomAlpha = 0.12f,
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+            Spacer(Modifier.height(2.dp))
+            Text(value, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -403,9 +506,15 @@ private fun WeekCard(state: ActivityUiState, onDayClick: (LocalDate) -> Unit) {
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val goal = state.weeklyGoalMin
     val who = state.weekWhoMinutes
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    val animatedWhoProgress by animateFloatAsState(
+        targetValue = (who.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f),
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "whoProgress"
+    )
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -467,7 +576,7 @@ private fun WeekCard(state: ActivityUiState, onDayClick: (LocalDate) -> Unit) {
                     Text("$who / $goal", style = MaterialTheme.typography.titleSmall)
                 }
                 LinearProgressIndicator(
-                    progress = { (who.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    progress = { animatedWhoProgress },
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                     trackColor = trackColor
                 )
@@ -521,9 +630,10 @@ private fun TemplatesRow(
 
 @Composable
 private fun HealthConnectActivityCard(hc: ActivityHcState, onConnect: () -> Unit) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Opaska lub zegarek", style = MaterialTheme.typography.titleMedium)
@@ -553,10 +663,11 @@ private fun HealthConnectActivityCard(hc: ActivityHcState, onConnect: () -> Unit
 
 @Composable
 private fun ActivityEntryCard(entry: ActivityEntry, onClick: () -> Unit, onDelete: () -> Unit) {
-    Card(
+    GlassCard(
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+        shape = RoundedCornerShape(22.dp),
+        topAlpha = 0.60f,
+        bottomAlpha = 0.40f
     ) {
         Row(modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(

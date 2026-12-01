@@ -9,6 +9,7 @@ import com.example.mojadieta.data.local.entity.PlannedMealWithRecipe
 import com.example.mojadieta.data.local.entity.RecipeEntity
 import com.example.mojadieta.domain.model.FoodProduct
 import com.example.mojadieta.domain.model.MealEntry
+import com.example.mojadieta.domain.model.MeasureUnit
 import com.example.mojadieta.domain.model.RecipeIngredient
 import com.example.mojadieta.domain.model.WeightEntry
 import com.example.mojadieta.domain.model.MealType
@@ -83,7 +84,8 @@ fun RecipeIngredientEntity.toDomain() = RecipeIngredient(
     fat100 = fat100,
     fiber100 = fiber100,
     sugar100 = sugar100,
-    salt100 = salt100
+    salt100 = salt100,
+    measureUnit = MeasureUnit.fromLiquid(isLiquid)
 )
 
 fun RecipeIngredient.toEntity(recipeId: Long, position: Int) = RecipeIngredientEntity(
@@ -98,7 +100,8 @@ fun RecipeIngredient.toEntity(recipeId: Long, position: Int) = RecipeIngredientE
     fat100 = fat100,
     fiber100 = fiber100,
     sugar100 = sugar100,
-    salt100 = salt100
+    salt100 = salt100,
+    isLiquid = isLiquid
 )
 
 fun CustomProductEntity.toDomain() = FoodProduct(
@@ -111,7 +114,8 @@ fun CustomProductEntity.toDomain() = FoodProduct(
     barcode = barcode,
     fiber = fiber,
     sugar = sugar,
-    salt = salt
+    salt = salt,
+    measureUnit = MeasureUnit.fromLiquid(isLiquid)
 )
 
 fun WeightEntryEntity.toDomain() = WeightEntry(

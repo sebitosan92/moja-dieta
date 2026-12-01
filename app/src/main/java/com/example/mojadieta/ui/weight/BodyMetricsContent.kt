@@ -1,5 +1,6 @@
 package com.example.mojadieta.ui.weight
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mojadieta.data.health.HealthConnectManager
 import com.example.mojadieta.domain.model.BodyMetric
 import com.example.mojadieta.domain.model.BodyMetricType
+import com.example.mojadieta.ui.components.GlassCard
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.formatGrams
 import com.example.mojadieta.ui.util.parseDecimal
@@ -79,10 +82,11 @@ private fun MetricCard(type: BodyMetricType, entries: List<BodyMetric>, onDelete
     val latest = entries.firstOrNull()
     val reference = latest?.let { l -> entries.firstOrNull { !it.date.isAfter(l.date.minusDays(28)) } ?: entries.lastOrNull() }
     val change = if (latest != null && reference != null && reference !== latest) latest.value - reference.value else null
-    Card(
-        onClick = { if (entries.isNotEmpty()) expanded = !expanded },
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        onClick = if (entries.isNotEmpty()) { { expanded = !expanded } } else null,
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

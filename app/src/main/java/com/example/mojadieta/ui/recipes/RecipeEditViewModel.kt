@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mojadieta.data.food.ProductLookup
 import com.example.mojadieta.data.images.ImageStorage
 import com.example.mojadieta.domain.model.FoodProduct
+import com.example.mojadieta.domain.model.MeasureUnit
 import com.example.mojadieta.domain.model.Recipe
 import com.example.mojadieta.domain.model.RecipeCategory
 import com.example.mojadieta.domain.model.RecipeIngredient
@@ -201,8 +202,12 @@ class RecipeEditViewModel(
         }
     }
 
-    fun addIngredient(product: FoodProduct, grams: Double) = _state.update {
-        it.copy(ingredientItems = it.ingredientItems + RecipeIngredient.from(product, grams)).withNutrition()
+    fun addIngredient(
+        product: FoodProduct,
+        grams: Double,
+        unit: MeasureUnit = product.measureUnit
+    ) = _state.update {
+        it.copy(ingredientItems = it.ingredientItems + RecipeIngredient.from(product, grams, unit)).withNutrition()
     }
 
     fun updateIngredientGrams(index: Int, grams: Double) = _state.update { current ->

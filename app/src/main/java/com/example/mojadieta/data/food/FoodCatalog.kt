@@ -1,10 +1,11 @@
 package com.example.mojadieta.data.food
 
 import com.example.mojadieta.domain.model.FoodProduct
+import com.example.mojadieta.domain.model.MeasureUnit
 import java.text.Normalizer
 
 /**
- * Wbudowana baza popularnych produktów. Wartości orientacyjne na 100 g
+ * Wbudowana baza popularnych produktów. Wartości orientacyjne na 100 g lub 100 ml
  * (kcal, białko, węglowodany, tłuszcze) + typowa porcja.
  */
 object FoodCatalog {
@@ -17,8 +18,19 @@ object FoodCatalog {
         fat: Double,
         unit: String? = null,
         unitGrams: Double? = null,
-        group: String? = null
-    ) = FoodProduct(name, kcal, protein, carbs, fat, unit, unitGrams, group = group)
+        group: String? = null,
+        liquid: Boolean = group == "Napoje"
+    ) = FoodProduct(
+        name = name,
+        kcal = kcal,
+        protein = protein,
+        carbs = carbs,
+        fat = fat,
+        unitName = unit,
+        unitGrams = unitGrams,
+        group = group,
+        measureUnit = MeasureUnit.fromLiquid(liquid)
+    )
 
     val products: List<FoodProduct> = listOf(
         // Pieczywo i zboża
@@ -52,14 +64,14 @@ object FoodCatalog {
         // Nabiał i jajka
         p("Jajko kurze", 140.0, 12.5, 0.7, 9.7, "szt.", 50.0, group = "Nabiał i jajka"),
         p("Białko jaja", 48.0, 10.9, 0.7, 0.2, "szt.", 33.0, group = "Nabiał i jajka"),
-        p("Mleko 2%", 51.0, 3.4, 4.9, 2.0, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Mleko 3,2%", 61.0, 3.2, 4.8, 3.2, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Napój owsiany", 45.0, 1.0, 6.5, 1.5, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Napój sojowy", 40.0, 3.3, 2.5, 1.8, "szklanka", 250.0, group = "Nabiał i jajka"),
+        p("Mleko 2%", 51.0, 3.4, 4.9, 2.0, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Mleko 3,2%", 61.0, 3.2, 4.8, 3.2, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Napój owsiany", 45.0, 1.0, 6.5, 1.5, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Napój sojowy", 40.0, 3.3, 2.5, 1.8, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
         p("Jogurt naturalny 2%", 61.0, 4.3, 6.2, 2.0, "kubek", 150.0, group = "Nabiał i jajka"),
         p("Jogurt grecki", 133.0, 4.0, 4.0, 10.0, "kubek", 150.0, group = "Nabiał i jajka"),
         p("Skyr naturalny", 63.0, 11.0, 4.0, 0.2, "kubek", 150.0, group = "Nabiał i jajka"),
-        p("Kefir", 50.0, 3.4, 4.5, 2.0, "szklanka", 250.0, group = "Nabiał i jajka"),
+        p("Kefir", 50.0, 3.4, 4.5, 2.0, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
         p("Twaróg półtłusty", 133.0, 18.7, 3.7, 4.7, "kostka", 250.0, group = "Nabiał i jajka"),
         p("Twaróg chudy", 99.0, 19.8, 3.5, 0.5, "kostka", 250.0, group = "Nabiał i jajka"),
         p("Serek wiejski", 97.0, 11.0, 2.0, 5.0, "opak.", 200.0, group = "Nabiał i jajka"),
@@ -129,7 +141,7 @@ object FoodCatalog {
         p("Oliwki zielone", 145.0, 1.0, 3.8, 15.0, "szt.", 4.0, group = "Warzywa"),
         p("Szczypiorek", 30.0, 3.3, 4.4, 0.7, "łyżka", 5.0, group = "Warzywa"),
         p("Natka pietruszki", 36.0, 3.0, 6.3, 0.8, "łyżka", 5.0, group = "Warzywa"),
-        p("Passata pomidorowa", 30.0, 1.4, 5.5, 0.2, "szklanka", 250.0, group = "Warzywa"),
+        p("Passata pomidorowa", 30.0, 1.4, 5.5, 0.2, "szklanka", 250.0, group = "Warzywa", liquid = true),
         p("Koncentrat pomidorowy", 82.0, 4.3, 19.0, 0.5, "łyżka", 20.0, group = "Warzywa"),
 
         // Owoce
@@ -146,11 +158,11 @@ object FoodCatalog {
         p("Mango", 60.0, 0.8, 15.0, 0.4, "szt.", 250.0, group = "Owoce"),
         p("Ananas", 50.0, 0.5, 13.0, 0.1, "plaster", 80.0, group = "Owoce"),
         p("Arbuz", 30.0, 0.6, 7.6, 0.2, "plaster", 300.0, group = "Owoce"),
-        p("Sok z cytryny", 22.0, 0.4, 7.0, 0.2, "łyżka", 15.0, group = "Owoce"),
+        p("Sok z cytryny", 22.0, 0.4, 7.0, 0.2, "łyżka", 15.0, group = "Owoce", liquid = true),
         p("Rodzynki", 299.0, 3.1, 79.0, 0.5, "łyżka", 15.0, group = "Owoce"),
         p("Daktyle suszone", 282.0, 2.5, 75.0, 0.4, "szt.", 8.0, group = "Owoce"),
         p("Śliwki suszone", 240.0, 2.2, 64.0, 0.4, "szt.", 10.0, group = "Owoce"),
-        p("Sok pomarańczowy", 45.0, 0.7, 10.4, 0.2, "szklanka", 250.0, group = "Owoce"),
+        p("Sok pomarańczowy", 45.0, 0.7, 10.4, 0.2, "szklanka", 250.0, group = "Owoce", liquid = true),
 
         // Orzechy, nasiona i tłuszcze
         p("Orzechy włoskie", 654.0, 15.0, 14.0, 65.0, "garść", 30.0, group = "Orzechy, nasiona, tłuszcze"),
@@ -163,14 +175,14 @@ object FoodCatalog {
         p("Pestki dyni", 559.0, 30.0, 11.0, 49.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
         p("Słonecznik łuskany", 584.0, 21.0, 20.0, 51.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
         p("Wiórki kokosowe", 660.0, 6.9, 24.0, 64.0, "łyżka", 6.0, group = "Orzechy, nasiona, tłuszcze"),
-        p("Oliwa z oliwek", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
-        p("Olej rzepakowy", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
+        p("Oliwa z oliwek", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze", liquid = true),
+        p("Olej rzepakowy", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze", liquid = true),
         p("Olej kokosowy", 862.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
 
         // Dodatki, sosy i słodkie
         p("Miód", 304.0, 0.3, 82.0, 0.0, "łyżeczka", 12.0, group = "Przyprawy, sosy, dodatki"),
         p("Cukier", 400.0, 0.0, 100.0, 0.0, "łyżeczka", 5.0, group = "Przyprawy, sosy, dodatki"),
-        p("Syrop klonowy", 260.0, 0.0, 67.0, 0.1, "łyżka", 20.0, group = "Przyprawy, sosy, dodatki"),
+        p("Syrop klonowy", 260.0, 0.0, 67.0, 0.1, "łyżka", 20.0, group = "Przyprawy, sosy, dodatki", liquid = true),
         p("Dżem niskosłodzony", 150.0, 0.4, 37.0, 0.1, "łyżka", 20.0, group = "Przyprawy, sosy, dodatki"),
         p("Czekolada gorzka 70%", 580.0, 7.8, 46.0, 41.0, "kostka", 6.0, group = "Przyprawy, sosy, dodatki"),
         p("Kakao naturalne", 330.0, 22.0, 15.0, 11.0, "łyżeczka", 5.0, group = "Przyprawy, sosy, dodatki"),
@@ -178,7 +190,7 @@ object FoodCatalog {
         p("Ketchup", 112.0, 1.2, 26.0, 0.1, "łyżka", 15.0, group = "Przyprawy, sosy, dodatki"),
         p("Majonez", 680.0, 1.0, 2.0, 75.0, "łyżka", 15.0, group = "Przyprawy, sosy, dodatki"),
         p("Musztarda", 66.0, 4.4, 5.8, 3.3, "łyżeczka", 5.0, group = "Przyprawy, sosy, dodatki"),
-        p("Sos sojowy", 53.0, 8.0, 5.0, 0.1, "łyżka", 15.0, group = "Przyprawy, sosy, dodatki"),
+        p("Sos sojowy", 53.0, 8.0, 5.0, 0.1, "łyżka", 15.0, group = "Przyprawy, sosy, dodatki", liquid = true),
         p("Pesto bazyliowe", 450.0, 5.0, 6.0, 45.0, "łyżka", 15.0, group = "Przyprawy, sosy, dodatki"),
         // ---- Rozszerzenie bazy (wersja 1.3) ----
         // Pieczywo i zboża
@@ -215,14 +227,14 @@ object FoodCatalog {
         p("Placki ziemniaczane", 230.0, 4.5, 26.0, 12.0, "szt.", 70.0, group = "Pieczywo i zboża"),
 
         // Nabiał
-        p("Mleko 0,5%", 39.0, 3.4, 5.0, 0.5, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Mleko bez laktozy 2%", 50.0, 3.3, 4.8, 2.0, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Napój migdałowy", 24.0, 0.5, 3.0, 1.1, "szklanka", 250.0, group = "Nabiał i jajka"),
-        p("Napój kokosowy", 20.0, 0.1, 2.7, 0.9, "szklanka", 250.0, group = "Nabiał i jajka"),
+        p("Mleko 0,5%", 39.0, 3.4, 5.0, 0.5, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Mleko bez laktozy 2%", 50.0, 3.3, 4.8, 2.0, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Napój migdałowy", 24.0, 0.5, 3.0, 1.1, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
+        p("Napój kokosowy", 20.0, 0.1, 2.7, 0.9, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
         p("Jogurt naturalny 0%", 38.0, 4.5, 5.0, 0.1, "kubek", 150.0, group = "Nabiał i jajka"),
         p("Jogurt owocowy", 95.0, 3.5, 14.0, 2.7, "kubek", 150.0, group = "Nabiał i jajka"),
         p("Jogurt proteinowy", 60.0, 10.0, 4.0, 0.2, "kubek", 200.0, group = "Nabiał i jajka"),
-        p("Maślanka", 37.0, 3.3, 4.7, 0.5, "szklanka", 250.0, group = "Nabiał i jajka"),
+        p("Maślanka", 37.0, 3.3, 4.7, 0.5, "szklanka", 250.0, group = "Nabiał i jajka", liquid = true),
         p("Serek homogenizowany waniliowy", 160.0, 7.0, 16.0, 7.5, "kubek", 150.0, group = "Nabiał i jajka"),
         p("Twaróg tłusty", 175.0, 16.0, 3.5, 10.5, "kostka", 250.0, group = "Nabiał i jajka"),
         p("Ser twarogowy kremowy (Philadelphia)", 230.0, 5.5, 4.0, 21.0, "łyżka", 20.0, group = "Nabiał i jajka"),
@@ -284,7 +296,7 @@ object FoodCatalog {
         p("Groch łuskany (suchy)", 330.0, 23.0, 52.0, 1.5, group = "Strączki i zamienniki"),
         p("Tofu wędzone", 160.0, 16.0, 2.0, 10.0, "kostka", 180.0, group = "Strączki i zamienniki"),
         p("Tempeh", 190.0, 19.0, 9.0, 11.0, group = "Strączki i zamienniki"),
-        p("Napój sojowy bez cukru", 33.0, 3.3, 0.5, 1.8, "szklanka", 250.0, group = "Strączki i zamienniki"),
+        p("Napój sojowy bez cukru", 33.0, 3.3, 0.5, 1.8, "szklanka", 250.0, group = "Strączki i zamienniki", liquid = true),
 
         // Warzywa
         p("Papryka żółta", 27.0, 1.0, 6.3, 0.2, "szt.", 180.0, group = "Warzywa"),
@@ -327,7 +339,7 @@ object FoodCatalog {
         p("Melon", 34.0, 0.8, 8.2, 0.2, "plaster", 200.0, group = "Owoce"),
         p("Papaja", 43.0, 0.5, 11.0, 0.3, group = "Owoce"),
         p("Marakuja", 97.0, 2.2, 23.0, 0.7, "szt.", 20.0, group = "Owoce"),
-        p("Limonka (sok)", 25.0, 0.4, 8.4, 0.1, "łyżka", 15.0, group = "Owoce"),
+        p("Limonka (sok)", 25.0, 0.4, 8.4, 0.1, "łyżka", 15.0, group = "Owoce", liquid = true),
         p("Owoce leśne mrożone", 45.0, 1.0, 10.0, 0.4, "garść", 50.0, group = "Owoce"),
         p("Morele suszone", 241.0, 3.4, 63.0, 0.5, "szt.", 8.0, group = "Owoce"),
         p("Żurawina suszona", 308.0, 0.1, 82.0, 1.1, "łyżka", 10.0, group = "Owoce"),
@@ -343,8 +355,8 @@ object FoodCatalog {
         p("Sezam", 573.0, 18.0, 23.0, 50.0, "łyżka", 9.0, group = "Orzechy, nasiona, tłuszcze"),
         p("Tahini", 595.0, 17.0, 21.0, 54.0, "łyżka", 15.0, group = "Orzechy, nasiona, tłuszcze"),
         p("Krem orzechowy z kakao", 540.0, 6.0, 57.0, 31.0, "łyżka", 15.0, group = "Orzechy, nasiona, tłuszcze"),
-        p("Olej lniany", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
-        p("Olej słonecznikowy", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze"),
+        p("Olej lniany", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze", liquid = true),
+        p("Olej słonecznikowy", 884.0, 0.0, 0.0, 100.0, "łyżka", 10.0, group = "Orzechy, nasiona, tłuszcze", liquid = true),
 
         // Słodycze i przekąski
         p("Czekolada mleczna", 535.0, 7.5, 59.0, 30.0, "kostka", 6.0, group = "Słodycze i przekąski"),

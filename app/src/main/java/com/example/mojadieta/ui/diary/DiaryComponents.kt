@@ -1,5 +1,6 @@
 package com.example.mojadieta.ui.diary
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -19,8 +20,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
 import com.example.mojadieta.ui.components.DateJumpDialog
 import java.time.LocalDate
 import androidx.compose.foundation.layout.Arrangement
@@ -97,6 +100,10 @@ import com.example.mojadieta.domain.model.MealEntry
 import com.example.mojadieta.domain.model.MealType
 import com.example.mojadieta.domain.model.NutritionSummary
 import com.example.mojadieta.domain.model.WaterIntake
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
+import com.example.mojadieta.ui.components.HeroGlassOrbs
 import com.example.mojadieta.ui.components.MacroInlineRow
 import com.example.mojadieta.ui.components.icon
 import com.example.mojadieta.ui.theme.CarbsColor
@@ -117,64 +124,104 @@ fun DaySummaryCard(
     activityMinutes: Int = 0,
     activityCalories: Int = 0
 ) {
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(28.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Podsumowanie dnia",
+                        "Dzisiejszy bilans",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     if (goal != null) {
                         val left = goal.calories - eaten.calories
                         Text(
-                            text = if (left >= 0) "Pozostało $left kcal" else "Przekroczono o ${-left} kcal",
+                            text = if (left >= 0) "Pozostało $left kcal do celu" else "Przekroczono o ${-left} kcal",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = if (left >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+                            color = if (left >= 0) MaterialTheme.colorScheme.primary else AppColors.overGoalContent
+                        )
+                    } else {
+                        Text(
+                            "Ustaw cel, aby śledzić postęp",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 if (goal != null) {
                     val isUnder = eaten.calories <= goal.calories
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isUnder) Color(0xFF2FA36B).copy(alpha = 0.12f) else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(end = 4.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isUnder) AppColors.inGoalContainer.copy(alpha = 0.85f) else AppColors.overGoalContainer.copy(alpha = 0.85f),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.padding(end = 6.dp)
                     ) {
                         Text(
                             text = if (isUnder) "W CELU" else "PONAD CEL",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isUnder) Color(0xFF1E754B) else MaterialTheme.colorScheme.tertiary,
+                            color = if (isUnder) AppColors.inGoalContent else AppColors.overGoalContent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
-                TextButton(onClick = onSetGoal) {
-                    Icon(Icons.Outlined.Flag, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (goal == null) "Ustaw cel" else "Zmień cel")
+                GlassCard(
+                    onClick = onSetGoal,
+                    shape = RoundedCornerShape(12.dp),
+                    topAlpha = 0.58f,
+                    bottomAlpha = 0.36f,
+                    borderWidth = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.Flag,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (goal == null) "Ustaw cel" else "Cel",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(122.dp)) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(130.dp)) {
                     val reference = goal?.calories ?: total.calories
-                    val progress = if (reference > 0) eaten.calories.toFloat() / reference else 0f
+                    val targetProgress = if (reference > 0) (eaten.calories.toFloat() / reference).coerceIn(0f, 1f) else 0f
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = targetProgress,
+                        animationSpec = spring(stiffness = Spring.StiffnessLow),
+                        label = "kcalRing"
+                    )
                     val over = goal != null && eaten.calories > goal.calories
+                    GlassCard(
+                        shape = CircleShape,
+                        topAlpha = 0.52f,
+                        bottomAlpha = 0.28f,
+                        borderWidth = 1.dp,
+                        modifier = Modifier.size(112.dp)
+                    ) {}
                     CircularProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.size(122.dp),
+                        progress = { animatedProgress },
+                        modifier = Modifier.size(130.dp),
                         strokeWidth = 11.dp,
-                        color = if (over) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        color = if (over) AppColors.overGoalDot else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                         strokeCap = StrokeCap.Round
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -182,72 +229,99 @@ fun DaySummaryCard(
                             text = eaten.calories.toString(),
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (over) AppColors.overGoalContent else MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            if (goal != null) "z ${goal.calories} kcal" else "kcal zjedzone",
+                            if (goal != null) "/ ${goal.calories} kcal" else "kcal zjedzone",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Spacer(Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     MacroProgress("Białko", "B", eaten.protein, goal?.protein?.toDouble() ?: total.protein, ProteinColor)
                     MacroProgress("Węgle", "W", eaten.carbs, goal?.carbs?.toDouble() ?: total.carbs, CarbsColor)
                     MacroProgress("Tłuszcze", "T", eaten.fat, goal?.fat?.toDouble() ?: total.fat, FatColor)
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text(
-                        text = "W dzienniku: ${total.calories} kcal · przesuwaj posiłki w prawo, by oznaczyć zjedzone",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val extras = listOfNotNull(
-                        eaten.fiber?.let { "błonnik ${formatGrams(it)} g" },
-                        eaten.sugar?.let { "cukry ${formatGrams(it)} g" },
-                        eaten.salt?.let { "sól ${formatGrams(it)} g" }
-                    )
-                    if (extras.isNotEmpty()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            extras.joinToString(" · ") + if (eaten.extrasIncomplete) " (część wpisów bez danych)" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (activityMinutes > 0) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "Aktywność: $activityMinutes min, ok. $activityCalories kcal spalonych",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
+                SummaryBentoMini("W planie", "${total.calories} kcal", Modifier.weight(1f))
+                SummaryBentoMini("Zjedzono", "${eaten.calories} kcal", Modifier.weight(1f))
+                SummaryBentoMini(
+                    "Aktywność",
+                    if (activityMinutes > 0) "${activityCalories} kcal · ${activityMinutes}m" else "0 min",
+                    Modifier.weight(1f)
+                )
+            }
+            val extras = listOfNotNull(
+                eaten.fiber?.let { "błonnik ${formatGrams(it)} g" },
+                eaten.sugar?.let { "cukry ${formatGrams(it)} g" },
+                eaten.salt?.let { "sól ${formatGrams(it)} g" }
+            )
+            if (extras.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    extras.joinToString(" · ") + if (eaten.extrasIncomplete) " (część wpisów bez danych)" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
 @Composable
+private fun SummaryBentoMini(label: String, value: String, modifier: Modifier = Modifier) {
+    GlassCard(
+        shape = RoundedCornerShape(15.dp),
+        topAlpha = 0.48f,
+        bottomAlpha = 0.26f,
+        borderWidth = 1.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun MacroProgress(label: String, badge: String, eaten: Double, target: Double, color: Color) {
-    val pct = if (target > 0) (eaten / target).toFloat().coerceIn(0f, 1f) else 0f
+    val targetPct = if (target > 0) (eaten / target).toFloat().coerceIn(0f, 1f) else 0f
+    val pct by animateFloatAsState(
+        targetValue = targetPct,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "macro_$badge"
+    )
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = color.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(14.dp),
+        color = color.copy(alpha = 0.09f),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
@@ -256,7 +330,12 @@ private fun MacroProgress(label: String, badge: String, eaten: Double, target: D
                         .background(color),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(badge, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AppColors.macroBadgeText(color)
+                    )
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(
@@ -272,14 +351,14 @@ private fun MacroProgress(label: String, badge: String, eaten: Double, target: D
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(5.dp))
             LinearProgressIndicator(
                 progress = { pct },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp),
+                    .height(6.dp),
                 color = color,
-                trackColor = color.copy(alpha = 0.2f),
+                trackColor = color.copy(alpha = 0.22f),
                 strokeCap = StrokeCap.Round,
                 drawStopIndicator = {}
             )
@@ -290,12 +369,12 @@ private fun MacroProgress(label: String, badge: String, eaten: Double, target: D
 /** Karta wagi w dzienniku: ostatni pomiar i przejście do historii. */
 @Composable
 fun WeightCard(latest: WeightEntry?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
+    GlassCard(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        topAlpha = 0.60f,
+        bottomAlpha = 0.42f
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -303,7 +382,8 @@ fun WeightCard(latest: WeightEntry?, onOpen: () -> Unit, modifier: Modifier = Mo
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                shadowElevation = 0.dp,
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -360,78 +440,120 @@ fun WaterCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = AppColors.waterContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = WaterColor)
-                Spacer(Modifier.width(8.dp))
-                Text("Woda", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { showGoalDialog = true }) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Cel: ${water.goalMl} ml")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "${water.amountMl}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = WaterColor
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(
+            1.4.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.96f),
+                    WaterColor.copy(alpha = 0.45f),
+                    Color.White.copy(alpha = 0.72f)
                 )
-                Text(
-                    text = " / ${water.goalMl} ml",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${(water.progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WaterColor
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp),
-                color = WaterColor,
-                trackColor = AppColors.waterTrack,
-                strokeCap = StrokeCap.Round,
-                drawStopIndicator = {}
             )
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onChange(-250)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    enabled = water.amountMl > 0,
-                    modifier = Modifier.weight(1f)
-                ) { Text("-250 ml") }
-                FilledTonalButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onChange(250)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("+250 ml") }
-                FilledTonalButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onChange(500)
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                ) { Text("+500 ml") }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Box(
+            modifier = Modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        AppColors.waterGradientStart.copy(alpha = 0.66f),
+                        AppColors.waterGradientEnd.copy(alpha = 0.48f)
+                    )
+                )
+            )
+        ) {
+            HeroGlassOrbs(modifier = Modifier.matchParentSize())
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = CircleShape,
+                        color = WaterColor.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = WaterColor, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("Nawodnienie", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showGoalDialog = true }) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Cel: ${water.goalMl} ml")
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "${water.amountMl}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = WaterColor
+                    )
+                    Text(
+                        text = " / ${water.goalMl} ml",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 3.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = WaterColor.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+                        shadowElevation = 0.dp
+                    ) {
+                        Text(
+                            text = "${(water.progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = WaterColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp),
+                    color = WaterColor,
+                    trackColor = AppColors.waterTrack.copy(alpha = 0.72f),
+                    strokeCap = StrokeCap.Round,
+                    drawStopIndicator = {}
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onChange(-250)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        enabled = water.amountMl > 0,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("-250 ml") }
+                    FilledTonalButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onChange(250)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+250 ml") }
+                    FilledTonalButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onChange(500)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+500 ml") }
+                }
             }
         }
     }
@@ -496,55 +618,101 @@ fun MealSectionCard(
     onRepeatYesterday: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
-    Card(
+    val dark = com.example.mojadieta.ui.theme.LocalDarkTheme.current
+    val (badgeBg, badgeTint) = when (mealType) {
+        MealType.BREAKFAST -> if (dark) Color(0xFF3E290F) to Color(0xFFFFB764) else Color(0xFFFFF0D4) to Color(0xFFC56A00)
+        MealType.SECOND_BREAKFAST -> if (dark) Color(0xFF1A3621) to Color(0xFF7BE092) else Color(0xFFE5F6E3) to Color(0xFF1F7A3E)
+        MealType.LUNCH -> if (dark) Color(0xFF15372A) to Color(0xFF6AE0B5) else Color(0xFFD9F3EA) to Color(0xFF157A58)
+        MealType.AFTERNOON_SNACK -> if (dark) Color(0xFF361D3B) to Color(0xFFE29EEB) else Color(0xFFF6E7F8) to Color(0xFF843594)
+        MealType.DINNER -> if (dark) Color(0xFF1A2947) to Color(0xFF8FB6FF) else Color(0xFFE3ECFA) to Color(0xFF2D5BB8)
+    }
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(22.dp),
+        topAlpha = 0.60f,
+        bottomAlpha = 0.40f
     ) {
-        Column(modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
+        Column(
+            modifier = Modifier
+                .animateContentSize()
+                .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = if (entries.isEmpty()) 12.dp else 10.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.size(38.dp)
+                    color = badgeBg,
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(mealType.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Icon(mealType.icon(), contentDescription = null, tint = badgeTint, modifier = Modifier.size(20.dp))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(mealType.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Text(
-                        text = "${entries.sumOf { it.calories }} kcal",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.MoreVert, contentDescription = "Więcej opcji: ${mealType.label}")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(mealType.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (entries.isEmpty()) {
+                        Text(
+                            "Dotknij +, aby dodać",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (entries.isNotEmpty()) {
+                }
+                if (entries.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "${entries.sumOf { it.calories }} kcal",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "Więcej opcji: ${mealType.label}")
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
                                 text = { Text(if (entries.all { it.isEaten }) "Odznacz wszystkie" else "Zaznacz wszystkie jako zjedzone") },
                                 leadingIcon = { Icon(Icons.Outlined.DoneAll, contentDescription = null) },
                                 onClick = { menu = false; onToggleAll() }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Powtórz z wczoraj") },
+                                leadingIcon = { Icon(Icons.Outlined.Replay, contentDescription = null) },
+                                onClick = { menu = false; onRepeatYesterday() }
+                            )
                         }
-                        DropdownMenuItem(
-                            text = { Text("Powtórz z wczoraj") },
-                            leadingIcon = { Icon(Icons.Outlined.Replay, contentDescription = null) },
-                            onClick = { menu = false; onRepeatYesterday() }
+                    }
+                } else {
+                    IconButton(onClick = onRepeatYesterday, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Outlined.Replay,
+                            contentDescription = "Powtórz ${mealType.label} z wczoraj",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
                         )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        onClick = onAddClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = "Dodaj ${mealType.label}",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -566,26 +734,19 @@ fun MealSectionCard(
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledTonalButton(
-                    onClick = onAddClick,
-                    shape = RoundedCornerShape(12.dp)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Dodaj posiłek")
-                }
-                if (entries.isEmpty()) {
-                    TextButton(onClick = onRepeatYesterday) {
-                        Icon(Icons.Outlined.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
+                    FilledTonalButton(
+                        onClick = onAddClick,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Powtórz z wczoraj")
+                        Text("Dodaj posiłek")
                     }
                 }
             }
@@ -726,11 +887,15 @@ fun EditMealEntrySheet(
     val servings = parseDecimal(servingsText)?.takeIf { it > 0 && it <= 20 }
     val factor = (servings ?: entry.servings) / entry.servings
 
-    ModalBottomSheet(onDismissRequest = {
-        // Zdjęcie dodane, ale niezapisane – sprzątamy.
-        if (imagePath != entry.imagePath) imageStorage.delete(imagePath)
-        onDismiss()
-    }, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = {
+            // Zdjęcie dodane, ale niezapisane – sprzątamy.
+            if (imagePath != entry.imagePath) imageStorage.delete(imagePath)
+            onDismiss()
+        },
+        sheetState = sheetState,
+        palette = AuroraPalette.DIARY
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

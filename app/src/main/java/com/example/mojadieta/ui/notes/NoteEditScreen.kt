@@ -33,12 +33,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.ConfirmDeleteDialog
 import com.example.mojadieta.ui.util.formatTimestamp
 
@@ -68,29 +71,34 @@ fun NoteEditScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (state.isEditing) "Edytuj notatkę" else "Nowa notatka") },
-                navigationIcon = {
-                    IconButton(onClick = { if (state.isDirty) showUnsavedDialog = true else onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
-                },
-                actions = {
-                    if (state.isEditing) {
-                        IconButton(onClick = { showDeleteDialog = true }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Usuń notatkę")
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.NOTES)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(if (state.isEditing) "Edytuj notatkę" else "Nowa notatka") },
+                    navigationIcon = {
+                        IconButton(onClick = { if (state.isDirty) showUnsavedDialog = true else onBack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
                         }
-                    }
-                    IconButton(onClick = { viewModel.save(onSaved = onBack) }) {
-                        Icon(Icons.Filled.Check, contentDescription = "Zapisz")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
+                    },
+                    actions = {
+                        if (state.isEditing) {
+                            IconButton(onClick = { showDeleteDialog = true }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Usuń notatkę")
+                            }
+                        }
+                        IconButton(onClick = { viewModel.save(onSaved = onBack) }) {
+                            Icon(Icons.Filled.Check, contentDescription = "Zapisz")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
+        ) { padding ->
         if (state.isLoading) {
             Box(
                 modifier = Modifier
@@ -143,6 +151,7 @@ fun NoteEditScreen(
                 )
             }
         }
+    }
     }
 
     if (showDeleteDialog) {

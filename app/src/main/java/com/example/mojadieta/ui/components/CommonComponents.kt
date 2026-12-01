@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mojadieta.data.stats.DayStatus
 import com.example.mojadieta.domain.model.MealType
 import com.example.mojadieta.domain.model.Recipe
+import com.example.mojadieta.ui.theme.AppColors
 import com.example.mojadieta.ui.theme.CarbsColor
 import com.example.mojadieta.ui.theme.FatColor
 import com.example.mojadieta.ui.theme.ProteinColor
@@ -94,11 +95,11 @@ fun WeekSelector(
     dayStatuses: Map<LocalDate, DayStatus> = emptyMap()
 ) {
     val today = LocalDate.now()
-    Card(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(26.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
             Row(
@@ -151,8 +152,8 @@ private fun DayCell(
 ) {
     val background = when {
         isSelected -> MaterialTheme.colorScheme.primary
-        isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f)
+        isToday -> AppColors.todayCardContainer.copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.38f)
     }
     val contentColor = when {
         isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -160,11 +161,16 @@ private fun DayCell(
         else -> MaterialTheme.colorScheme.onSurface
     }
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = background,
-        border = if (isToday && !isSelected) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        shadowElevation = 0.dp,
+        border = when {
+            isToday && !isSelected -> androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+            !isSelected -> androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.45f))
+            else -> null
+        },
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
     ) {
         Column(
@@ -192,8 +198,8 @@ private fun DayCell(
                     .background(
                         // Zielona = w celu, czerwona = ponad cel, szara = są wpisy, ale nic nie zjedzone.
                         when (status) {
-                            DayStatus.IN_GOAL -> Color(0xFF2FA36B)
-                            DayStatus.OVER -> Color(0xFFE0645F)
+                            DayStatus.IN_GOAL -> AppColors.inGoalDot
+                            DayStatus.OVER -> AppColors.overGoalDot
                             DayStatus.PLANNED_ONLY -> MaterialTheme.colorScheme.outline
                             DayStatus.NONE -> when {
                                 isToday && isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -405,16 +411,24 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(72.dp)
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+            modifier = Modifier.size(88.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(68.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+                    }
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             message,
             style = MaterialTheme.typography.bodyMedium,

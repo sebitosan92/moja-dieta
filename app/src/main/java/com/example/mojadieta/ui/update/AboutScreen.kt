@@ -62,8 +62,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.mojadieta.R
 import com.example.mojadieta.domain.update.AppRelease
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,33 +76,39 @@ fun AboutScreen(viewModel: UpdateViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("O aplikacji") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            AppHeaderCard(version = state.currentVersion)
-
-            Card(
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.SETTINGS)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text("O aplikacji") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                AppHeaderCard(version = state.currentVersion)
+
+                GlassCard(
+                    shape = RoundedCornerShape(24.dp),
+                    topAlpha = 0.58f,
+                    bottomAlpha = 0.38f
+                ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text("Aktualizacje", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(12.dp))
@@ -154,6 +164,7 @@ fun AboutScreen(viewModel: UpdateViewModel, onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             Spacer(Modifier.height(16.dp))
+        }
         }
     }
 }
@@ -360,9 +371,10 @@ private fun formatSize(bytes: Long): String =
 @Composable
 private fun DataSourcesCard() {
     val uriHandler = LocalUriHandler.current
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Źródła danych", style = MaterialTheme.typography.titleMedium)

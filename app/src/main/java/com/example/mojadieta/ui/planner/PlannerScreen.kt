@@ -1,6 +1,9 @@
 package com.example.mojadieta.ui.planner
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,6 +54,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,25 +73,36 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.mojadieta.domain.model.ActivityType
 import com.example.mojadieta.domain.model.Intensity
 import com.example.mojadieta.domain.model.PlannedActivity
 import com.example.mojadieta.ui.activity.icon
+import com.example.mojadieta.ui.theme.AppColors
+import com.example.mojadieta.ui.theme.LocalBottomBarPadding
 import com.example.mojadieta.ui.util.formatMinutes
 import com.example.mojadieta.domain.model.MealType
 import com.example.mojadieta.domain.model.PlannedMeal
 import com.example.mojadieta.domain.model.Recipe
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.DateJumpDialog
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.GlassIconButton
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
 import com.example.mojadieta.ui.components.MealTypeChips
 import com.example.mojadieta.ui.components.RecipePickerList
 import com.example.mojadieta.ui.components.icon
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.fullDayName
+import com.example.mojadieta.ui.util.shortDayName
 import com.example.mojadieta.ui.util.startOfWeek
 import com.example.mojadieta.ui.util.weekRangeLabel
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,55 +132,97 @@ fun PlannerScreen(
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Planer posiłków") },
-                actions = {
-                    if (state.weekStart != LocalDate.now().startOfWeek()) {
-                        TextButton(onClick = viewModel::currentWeek) { Text("Ten tydzień") }
-                    }
-                    IconButton(onClick = onOpenShopping) {
-                        Icon(Icons.Outlined.ShoppingCart, contentDescription = "Lista zakupów")
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz tydzień z kalendarza")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "header") {
-                WeekHeader(
-                    weekStart = state.weekStart,
-                    canCopy = state.hasAnyPlanned,
-                    onPrevious = viewModel::previousWeek,
-                    onNext = viewModel::nextWeek,
-                    onCopyWeek = viewModel::copyWeekToDiary
+    val bottomBarPad = LocalBottomBarPadding.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.PLANNER)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = {
+                SnackbarHost(
+                    snackbarHostState,
+                    modifier = Modifier.padding(bottom = bottomBarPad)
+                )
+            },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                "Planer",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Plan posiłków i treningów",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    actions = {
+                        if (state.weekStart != LocalDate.now().startOfWeek()) {
+                            FilledTonalButton(
+                                onClick = viewModel::currentWeek,
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp).padding(end = 6.dp)
+                            ) { Text("Ten tydzień", style = MaterialTheme.typography.labelMedium) }
+                        }
+                        GlassIconButton(onClick = onOpenShopping) {
+                            Icon(
+                                Icons.Outlined.ShoppingCart,
+                                contentDescription = "Lista zakupów",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        GlassIconButton(onClick = { showDatePicker = true }) {
+                            Icon(
+                                Icons.Outlined.CalendarMonth,
+                                contentDescription = "Wybierz tydzień z kalendarza",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
                 )
             }
-            items(state.days, key = { it.date.toEpochDay() }) { day ->
-                DayPlanCard(
-                    day = day,
-                    onAddClick = { planForEpochDay = day.date.toEpochDay() },
-                    onAddActivity = { planActivityForEpochDay = day.date.toEpochDay() },
-                    onRemove = viewModel::removePlannedMeal,
-                    onRemoveActivity = viewModel::removePlannedActivity,
-                    onCompleteActivity = viewModel::completePlannedActivity,
-                    onCopyToDiary = { viewModel.copyDayToDiary(day.date) }
-                )
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = padding.calculateTopPadding() + 6.dp,
+                    bottom = padding.calculateBottomPadding() + bottomBarPad + 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "header") {
+                    WeekHeader(
+                        weekStart = state.weekStart,
+                        days = state.days,
+                        canCopy = state.hasAnyPlanned,
+                        onPrevious = viewModel::previousWeek,
+                        onNext = viewModel::nextWeek,
+                        onCopyWeek = viewModel::copyWeekToDiary
+                    )
+                }
+                items(state.days, key = { it.date.toEpochDay() }) { day ->
+                    DayPlanCard(
+                        day = day,
+                        onAddClick = { planForEpochDay = day.date.toEpochDay() },
+                        onAddActivity = { planActivityForEpochDay = day.date.toEpochDay() },
+                        onRemove = viewModel::removePlannedMeal,
+                        onRemoveActivity = viewModel::removePlannedActivity,
+                        onCompleteActivity = viewModel::completePlannedActivity,
+                        onCopyToDiary = { viewModel.copyDayToDiary(day.date) }
+                    )
+                }
             }
         }
     }
@@ -194,38 +254,99 @@ fun PlannerScreen(
 @Composable
 private fun WeekHeader(
     weekStart: LocalDate,
+    days: List<PlannerDay>,
     canCopy: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onCopyWeek: () -> Unit
 ) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    val today = LocalDate.now()
+    val plannedDaysCount = days.count { !it.isEmpty || it.activities.isNotEmpty() }
+    GlassCard(
+        shape = RoundedCornerShape(26.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onPrevious) {
-                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Poprzedni tydzień")
+                GlassIconButton(onClick = onPrevious, size = 36.dp) {
+                    Icon(Icons.Filled.ChevronLeft, contentDescription = "Poprzedni tydzień", modifier = Modifier.size(20.dp))
                 }
-                Text(
-                    weekRangeLabel(weekStart),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onNext) {
-                    Icon(Icons.Filled.ChevronRight, contentDescription = "Następny tydzień")
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        weekRangeLabel(weekStart),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        if (plannedDaysCount == 0) "Brak zaplanowanych dni" else "Zaplanowano $plannedDaysCount z 7 dni",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                GlassIconButton(onClick = onNext, size = 36.dp) {
+                    Icon(Icons.Filled.ChevronRight, contentDescription = "Następny tydzień", modifier = Modifier.size(20.dp))
                 }
             }
-            FilledTonalButton(
-                onClick = onCopyWeek,
-                enabled = canCopy,
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Skopiuj cały tydzień do dziennika")
+                days.forEach { day ->
+                    val isToday = day.date == today
+                    val hasPlan = !day.isEmpty || day.activities.isNotEmpty()
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = 0.dp,
+                        color = when {
+                            isToday -> MaterialTheme.colorScheme.primary
+                            hasPlan -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.80f)
+                            else -> Color.White.copy(alpha = 0.38f)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                day.date.shortDayName(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                color = when {
+                                    isToday -> MaterialTheme.colorScheme.onPrimary
+                                    hasPlan -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            hasPlan && isToday -> MaterialTheme.colorScheme.onPrimary
+                                            hasPlan -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        }
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+            if (canCopy) {
+                FilledTonalButton(
+                    onClick = onCopyWeek,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Skopiuj cały tydzień do dziennika")
+                }
             }
         }
     }
@@ -242,61 +363,145 @@ private fun DayPlanCard(
     onCopyToDiary: () -> Unit
 ) {
     val isToday = day.date == LocalDate.now()
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isToday) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLowest
-        )
+    val hasAnyContent = !day.isEmpty || day.activities.isNotEmpty()
+    val monthShort = day.date.month.getDisplayName(TextStyle.SHORT, Locale("pl")).replace(".", "").uppercase()
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        tint = if (isToday) AppColors.todayCardContainer else null,
+        topAlpha = if (isToday) 0.72f else 0.58f,
+        bottomAlpha = if (isToday) 0.52f else 0.38f,
+        borderWidth = if (isToday) 1.6.dp else 1.3.dp,
+        accentBorderColor = if (isToday) MaterialTheme.colorScheme.primary else null
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "${day.date.dayOfMonth}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            monthShort,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isToday) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(day.date.fullDayName(), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            day.date.fullDayName(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
                         if (isToday) {
                             Spacer(Modifier.width(8.dp))
                             Surface(
-                                shape = MaterialTheme.shapes.small,
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
                                     "Dziś",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
                         }
                     }
-                    Text(
-                        day.date.dayMonth(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (!hasAnyContent) {
+                        Text(
+                            "Dzień wolny od planu",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (!day.isEmpty) {
+                        Text(
+                            "${day.totalCalories} kcal zaplanowane",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
-                if (!day.isEmpty) {
-                    Text(
-                        "${day.totalCalories} kcal",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                if (!hasAnyContent) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            onClick = onAddClick,
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Zaplanuj posiłek",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "Posiłek",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onAddActivity,
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.DirectionsRun,
+                                    contentDescription = "Zaplanuj trening",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                } else if (!day.isEmpty) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "${day.totalCalories} kcal",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
 
-            if (day.isEmpty) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Brak zaplanowanych posiłków",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Spacer(Modifier.height(8.dp))
+            if (!day.isEmpty) {
+                Spacer(Modifier.height(10.dp))
                 MealType.entries.forEach { mealType ->
                     val meals = day.mealsByType[mealType].orEmpty()
                     if (meals.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         Row(
                             modifier = Modifier.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.Top
@@ -347,7 +552,12 @@ private fun DayPlanCard(
             }
 
             if (day.activities.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (!day.isEmpty) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                }
                 Text(
                     "Treningi",
                     style = MaterialTheme.typography.labelMedium,
@@ -384,23 +594,46 @@ private fun DayPlanCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onAddClick) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Posiłek")
-                }
-                TextButton(onClick = onAddActivity) {
-                    Icon(Icons.AutoMirrored.Outlined.DirectionsRun, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Trening")
-                }
-                Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onCopyToDiary, enabled = !day.isEmpty) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Do dziennika")
+            if (hasAnyContent) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(
+                        onClick = onAddClick,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Posiłek", style = MaterialTheme.typography.labelMedium)
+                    }
+                    FilledTonalButton(
+                        onClick = onAddActivity,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.DirectionsRun, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Trening", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (!day.isEmpty) {
+                        FilledTonalButton(
+                            onClick = onCopyToDiary,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Do dziennika", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
@@ -417,7 +650,11 @@ private fun PlanMealSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var mealType by rememberSaveable { mutableStateOf(MealType.LUNCH) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        palette = AuroraPalette.PLANNER
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

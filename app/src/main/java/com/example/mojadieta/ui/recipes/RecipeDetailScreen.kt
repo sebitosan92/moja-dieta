@@ -72,8 +72,11 @@ import com.example.mojadieta.domain.model.MealType
 import com.example.mojadieta.domain.model.Recipe
 import com.example.mojadieta.domain.model.RecipeIngredient
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
 import com.example.mojadieta.ui.components.ConfirmDeleteDialog
 import com.example.mojadieta.ui.components.EmptyState
+import com.example.mojadieta.ui.components.GlassCard
 import com.example.mojadieta.ui.components.MealTypeChips
 import com.example.mojadieta.ui.components.MealTypePickerDialog
 import com.example.mojadieta.ui.theme.CarbsColor
@@ -105,16 +108,19 @@ fun RecipeDetailScreen(
 
     val recipe = (state as? RecipeDetailState.Loaded)?.recipe
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Szczegóły przepisu") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
-                },
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.RECIPES)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                TopAppBar(
+                    title = { Text("Szczegóły przepisu") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                        }
+                    },
                 actions = {
                     if (recipe != null) {
                         IconButton(onClick = viewModel::toggleFavorite) {
@@ -137,9 +143,11 @@ fun RecipeDetailScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
+                )
+            }
     ) { padding ->
         when (val current = state) {
             RecipeDetailState.Loading -> Box(
@@ -172,6 +180,7 @@ fun RecipeDetailScreen(
                     .consumeWindowInsets(padding)
             )
         }
+    }
     }
 
     if (showAddToToday) {
@@ -250,34 +259,38 @@ private fun RecipeDetailContent(
             }
         }
 
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        GlassCard(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            topAlpha = 0.62f,
+            bottomAlpha = 0.38f,
+            accentBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 18.dp, horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                NutritionValue("${recipe.calories}", if (recipe.servings > 1) "kcal / porcja" else "kcal", MaterialTheme.colorScheme.primary)
-                NutritionValue("${formatGrams(recipe.protein)} g", "Białko", ProteinColor)
-                NutritionValue("${formatGrams(recipe.carbs)} g", "Węglowodany", CarbsColor)
-                NutritionValue("${formatGrams(recipe.fat)} g", "Tłuszcze", FatColor)
-            }
-            val extras = listOfNotNull(
-                recipe.fiber?.let { "Błonnik ${formatGrams(it)} g" },
-                recipe.sugar?.let { "Cukry ${formatGrams(it)} g" },
-                recipe.salt?.let { "Sól ${formatGrams(it)} g" }
-            )
-            if (extras.isNotEmpty()) {
-                Text(
-                    extras.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp, horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    NutritionValue("${recipe.calories}", if (recipe.servings > 1) "kcal / porcja" else "kcal", MaterialTheme.colorScheme.primary)
+                    NutritionValue("${formatGrams(recipe.protein)} g", "Białko", ProteinColor)
+                    NutritionValue("${formatGrams(recipe.carbs)} g", "Węglowodany", CarbsColor)
+                    NutritionValue("${formatGrams(recipe.fat)} g", "Tłuszcze", FatColor)
+                }
+                val extras = listOfNotNull(
+                    recipe.fiber?.let { "Błonnik ${formatGrams(it)} g" },
+                    recipe.sugar?.let { "Cukry ${formatGrams(it)} g" },
+                    recipe.salt?.let { "Sól ${formatGrams(it)} g" }
                 )
+                if (extras.isNotEmpty()) {
+                    Text(
+                        extras.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
 
@@ -360,10 +373,11 @@ private fun NutritionValue(value: String, label: String, color: Color) {
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)

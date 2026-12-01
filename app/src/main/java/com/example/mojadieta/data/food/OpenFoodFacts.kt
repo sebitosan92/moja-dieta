@@ -1,6 +1,7 @@
 package com.example.mojadieta.data.food
 
 import com.example.mojadieta.domain.model.FoodProduct
+import com.example.mojadieta.domain.model.MeasureUnit
 import com.example.mojadieta.domain.repository.ProductRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,18 +50,28 @@ class OpenFoodFactsClient {
         val brand = product.optString("brands").split(',').firstOrNull()?.trim().orEmpty()
         val fullName = if (brand.isNotBlank() && !name.contains(brand, ignoreCase = true)) "$name ($brand)" else name
         val quantity = product.optDouble("product_quantity", Double.NaN).takeUnless { it.isNaN() || it <= 0 }
+        val quantityUnitRaw = product.optString("product_quantity_unit").trim().lowercase()
+        val quantityTextRaw = product.optString("quantity").trim().lowercase()
+        val isLiquid = quantityUnitRaw in setOf("ml", "cl", "l") ||
+            Regex("""\d\s*(ml|cl|l)\b""").containsMatchIn(quantityTextRaw)
+        val unitMlOrGrams = when (quantityUnitRaw) {
+            "l" -> quantity?.times(1000.0)
+            "cl" -> quantity?.times(10.0)
+            else -> quantity
+        }
         return FoodProduct(
             name = fullName,
             kcal = round1(kcal),
             protein = round1(nutriments.optDouble("proteins_100g", 0.0)),
             carbs = round1(nutriments.optDouble("carbohydrates_100g", 0.0)),
             fat = round1(nutriments.optDouble("fat_100g", 0.0)),
-            unitName = if (quantity != null) "opak." else null,
-            unitGrams = quantity,
+            unitName = if (unitMlOrGrams != null) "opak." else null,
+            unitGrams = unitMlOrGrams,
             barcode = barcode,
             fiber = optional(nutriments, "fiber_100g"),
             sugar = optional(nutriments, "sugars_100g"),
-            salt = optional(nutriments, "salt_100g")
+            salt = optional(nutriments, "salt_100g"),
+            measureUnit = MeasureUnit.fromLiquid(isLiquid)
         )
     }
 
@@ -88,7 +99,7 @@ class OpenFoodFactsClient {
     private fun round1(value: Double) = Math.round(value * 10.0) / 10.0
 
     private companion object {
-        const val FIELDS = "product_name,product_name_pl,generic_name,generic_name_pl,brands,nutriments,product_quantity"
+        const val FIELDS = "product_name,product_name_pl,generic_name,generic_name_pl,brands,nutriments,product_quantity,product_quantity_unit,quantity"
     }
 }
 

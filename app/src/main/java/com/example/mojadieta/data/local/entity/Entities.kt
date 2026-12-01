@@ -59,10 +59,12 @@ data class RecipeIngredientEntity(
     // Wersja 4 bazy:
     val fiber100: Double? = null,
     val sugar100: Double? = null,
-    val salt100: Double? = null
+    val salt100: Double? = null,
+    // Wersja 5 bazy:
+    @ColumnInfo(defaultValue = "0") val isLiquid: Boolean = false
 )
 
-/** Własny produkt użytkownika (wartości na 100 g). */
+/** Własny produkt użytkownika (wartości na 100 g lub 100 ml). */
 @Entity(tableName = "custom_products")
 data class CustomProductEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -76,7 +78,9 @@ data class CustomProductEntity(
     // Wersja 4 bazy:
     val fiber: Double? = null,
     val sugar: Double? = null,
-    val salt: Double? = null
+    val salt: Double? = null,
+    // Wersja 5 bazy:
+    @ColumnInfo(defaultValue = "0") val isLiquid: Boolean = false
 )
 
 /** Pomiar wagi (wersja 3 bazy). externalId = id rekordu z Health Connect (do pomijania duplikatów). */

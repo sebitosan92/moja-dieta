@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -24,18 +25,36 @@ import com.example.mojadieta.ui.update.AboutScreen
 import com.example.mojadieta.ui.update.UpdatePromptDialog
 import com.example.mojadieta.ui.update.UpdateViewModel
 import com.example.mojadieta.update.UpdateNotifier
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.rememberAuroraAccent
+import com.example.mojadieta.ui.theme.LocalBottomBarPadding
+import com.example.mojadieta.ui.theme.LocalDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -54,10 +73,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,13 +125,14 @@ enum class TopLevelDestination(
     val route: String,
     val label: String,
     val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val unselectedIcon: ImageVector,
+    val palette: AuroraPalette
 ) {
-    DIARY(Routes.DIARY, "Dziennik", Icons.Filled.Today, Icons.Outlined.Today),
-    RECIPES(Routes.RECIPES, "Przepisy", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook),
-    PLANNER(Routes.PLANNER, "Planer", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    ACTIVITY(Routes.ACTIVITY, "Aktywność", Icons.AutoMirrored.Filled.DirectionsRun, Icons.AutoMirrored.Outlined.DirectionsRun),
-    NOTES(Routes.NOTES, "Notatnik", Icons.Filled.Description, Icons.Outlined.Description)
+    DIARY(Routes.DIARY, "Dziennik", Icons.Filled.Today, Icons.Outlined.Today, AuroraPalette.DIARY),
+    RECIPES(Routes.RECIPES, "Przepisy", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, AuroraPalette.RECIPES),
+    PLANNER(Routes.PLANNER, "Planer", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth, AuroraPalette.PLANNER),
+    ACTIVITY(Routes.ACTIVITY, "Aktywność", Icons.AutoMirrored.Filled.DirectionsRun, Icons.AutoMirrored.Outlined.DirectionsRun, AuroraPalette.ACTIVITY),
+    NOTES(Routes.NOTES, "Notatnik", Icons.Filled.Description, Icons.Outlined.Description, AuroraPalette.NOTES)
 }
 
 /**
@@ -224,79 +240,144 @@ private fun AppScaffold(navController: NavHostController, updateViewModel: Updat
     val currentDestination = backStackEntry?.destination
     val showBottomBar = TopLevelDestination.entries.any { it.route == currentDestination?.route }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val bottomBarPad = if (showBottomBar) 76.dp else 0.dp
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
+    CompositionLocalProvider(LocalBottomBarPadding provides bottomBarPad) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            DietNavHost(
+                navController = navController,
+                updateViewModel = updateViewModel,
+                openRequests = openRequests,
+                modifier = Modifier.fillMaxSize()
+            )
             if (showBottomBar) {
+                val activeDest = TopLevelDestination.entries.firstOrNull { dest ->
+                    currentDestination?.hierarchy?.any { it.route == dest.route } == true
+                } ?: TopLevelDestination.DIARY
+                val activeAccent = rememberAuroraAccent(activeDest.palette)
+                val animatedRim by animateColorAsState(
+                    targetValue = activeAccent.rim,
+                    animationSpec = tween(320),
+                    label = "dockRim"
+                )
+                val animatedDockTint by animateColorAsState(
+                    targetValue = activeAccent.dockTint,
+                    animationSpec = tween(320),
+                    label = "dockTint"
+                )
+                val animatedBaseMid by animateColorAsState(
+                    targetValue = activeAccent.baseMid,
+                    animationSpec = tween(320),
+                    label = "dockScrim"
+                )
+                val isDark = LocalDarkTheme.current
+                val unselectedColor = if (isDark) Color(0xFFD0DDD9) else Color(0xFF2E3C42)
+
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    animatedBaseMid.copy(alpha = if (isDark) 0.56f else 0.50f),
+                                    animatedBaseMid.copy(alpha = if (isDark) 0.82f else 0.78f)
+                                )
+                            )
+                        )
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        tonalElevation = 6.dp,
-                        shadowElevation = 8.dp,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        ),
+                    GlassCard(
+                        shape = RoundedCornerShape(32.dp),
+                        tint = animatedDockTint,
+                        topAlpha = if (isDark) 0.90f else 0.88f,
+                        bottomAlpha = if (isDark) 0.82f else 0.78f,
+                        borderWidth = 1.5.dp,
+                        accentBorderColor = animatedRim.copy(alpha = 0.86f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier.height(64.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             TopLevelDestination.entries.forEach { destination ->
-                                val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        if (!selected) {
-                                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                        }
-                                        navController.navigateToTopLevel(destination.route)
-                                    },
-                                    icon = {
-                                        Icon(
-                                            if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                            contentDescription = destination.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            destination.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                val selected = destination == activeDest
+                                val itemAccent = rememberAuroraAccent(destination.palette)
+                                val itemShape = RoundedCornerShape(26.dp)
+                                val contentColor by animateColorAsState(
+                                    targetValue = if (selected) Color.White else unselectedColor,
+                                    animationSpec = tween(220),
+                                    label = "dockItemColor"
                                 )
+
+                                val selectedModifier = if (selected) {
+                                    Modifier
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(
+                                                    itemAccent.pillStart.copy(alpha = 0.94f),
+                                                    itemAccent.pillEnd.copy(alpha = 0.88f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            BorderStroke(
+                                                1.2.dp,
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = if (isDark) 0.54f else 0.92f),
+                                                        itemAccent.rim.copy(alpha = 0.82f)
+                                                    )
+                                                )
+                                            ),
+                                            itemShape
+                                        )
+                                } else {
+                                    Modifier
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp)
+                                        .clip(itemShape)
+                                        .then(selectedModifier)
+                                        .clickable(role = Role.Tab) {
+                                            if (!selected) {
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                            }
+                                            navController.navigateToTopLevel(destination.route)
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                        contentDescription = destination.label,
+                                        tint = contentColor,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = destination.label,
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = contentColor,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    ) { innerPadding ->
-        DietNavHost(
-            navController = navController,
-            updateViewModel = updateViewModel,
-            openRequests = openRequests,
-            modifier = Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-        )
     }
 }
 

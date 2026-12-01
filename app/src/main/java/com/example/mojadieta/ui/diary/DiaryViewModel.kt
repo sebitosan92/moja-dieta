@@ -13,6 +13,7 @@ import com.example.mojadieta.domain.model.DailyGoal
 import com.example.mojadieta.domain.model.FoodProduct
 import com.example.mojadieta.domain.model.MealEntry
 import com.example.mojadieta.domain.model.MealType
+import com.example.mojadieta.domain.model.MeasureUnit
 import com.example.mojadieta.domain.model.NutritionSummary
 import com.example.mojadieta.domain.model.ProductUsage
 import com.example.mojadieta.domain.model.Recipe
@@ -32,6 +33,7 @@ import com.example.mojadieta.domain.usecase.CalculateNutritionSummaryUseCase
 import com.example.mojadieta.domain.usecase.scaledTo
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.formatGrams
+import com.example.mojadieta.ui.util.formatQuantity
 import com.example.mojadieta.ui.util.plural
 import com.example.mojadieta.ui.util.startOfWeek
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -198,15 +200,21 @@ class DiaryViewModel(
         }
     }
 
-    /** Pojedynczy produkt z gramaturą (z bazy, skanu kodu albo Open Food Facts). */
-    fun addProductMeal(product: FoodProduct, grams: Double, mealType: MealType) {
-        val item = RecipeIngredient.from(product, grams)
+    /** Pojedynczy produkt z gramaturą lub w mililitrach (z bazy, skanu kodu albo Open Food Facts). */
+    fun addProductMeal(
+        product: FoodProduct,
+        grams: Double,
+        mealType: MealType,
+        unit: MeasureUnit = product.measureUnit,
+        addWaterMl: Int = 0
+    ) {
+        val item = RecipeIngredient.from(product, grams, unit)
         viewModelScope.launch {
             diaryRepository.addMeal(
                 MealEntry(
                     date = selectedDate.value,
                     mealType = mealType,
-                    name = "${product.name} (${formatGrams(grams)} g)",
+                    name = "${product.name} (${formatQuantity(grams, unit == MeasureUnit.MILLILITERS)})",
                     calories = Math.round(item.calories).toInt(),
                     protein = Math.round(item.protein * 10.0) / 10.0,
                     carbs = Math.round(item.carbs * 10.0) / 10.0,
@@ -217,6 +225,9 @@ class DiaryViewModel(
                     salt = item.salt?.let { Math.round(it * 100.0) / 100.0 }
                 )
             )
+            if (addWaterMl > 0) {
+                waterRepository.changeAmount(selectedDate.value, addWaterMl)
+            }
             productUsageRepository.recordUse(product.name)
         }
     }
@@ -233,7 +244,8 @@ class DiaryViewModel(
         carbs: Double,
         fat: Double,
         imagePath: String? = null,
-        servings: Double = 1.0
+        servings: Double = 1.0,
+        addWaterMl: Int = 0
     ) {
         viewModelScope.launch {
             diaryRepository.addMeal(
@@ -250,6 +262,9 @@ class DiaryViewModel(
                     imagePath = imagePath
                 )
             )
+            if (addWaterMl > 0) {
+                waterRepository.changeAmount(selectedDate.value, addWaterMl)
+            }
         }
     }
 

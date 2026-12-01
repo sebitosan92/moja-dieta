@@ -191,16 +191,20 @@ class ShoppingRepository(
         val planned = plannerRepository.getPlannedMeals(start, end)
         val ingredientsByRecipe = recipeRepository.getIngredientsFor(planned.map { it.recipe.id }.toSet())
 
-        val grams = linkedMapOf<String, Pair<String, Double>>() // klucz → (nazwa, gramy)
+        val grams = linkedMapOf<String, Triple<String, Double, Boolean>>() // klucz → (nazwa, ilość, czy ml)
         val textLines = linkedMapOf<String, Pair<String, Int>>() // klucz → (tekst, ile razy)
         planned.forEach { meal ->
             val ingredients = ingredientsByRecipe[meal.recipe.id].orEmpty()
             if (ingredients.isNotEmpty()) {
                 val portions = meal.recipe.servings.coerceAtLeast(1)
                 ingredients.forEach { ing ->
-                    val key = FoodCatalog.normalize(ing.name)
+                    val key = "${FoodCatalog.normalize(ing.name)}|${ing.isLiquid}"
                     val prev = grams[key]
-                    grams[key] = (prev?.first ?: ing.name.trim()) to ((prev?.second ?: 0.0) + ing.grams / portions)
+                    grams[key] = Triple(
+                        prev?.first ?: ing.name.trim(),
+                        (prev?.second ?: 0.0) + ing.grams / portions,
+                        ing.isLiquid
+                    )
                 }
             } else {
                 meal.recipe.ingredients.lines()
@@ -217,12 +221,13 @@ class ShoppingRepository(
         val previous = dao.getAll()
         val checkedNames = previous.filter { it.checked }.map { FoodCatalog.normalize(it.name) }.toSet()
         val items = mutableListOf<ShoppingItemEntity>()
-        grams.forEach { (key, value) ->
+        grams.forEach { (_, value) ->
+            val normName = FoodCatalog.normalize(value.first)
             items += ShoppingItemEntity(
                 name = value.first,
-                quantity = formatGrams(value.second, value.first),
+                quantity = formatAmount(value.second, value.first, value.third),
                 groupName = FoodCatalog.groupFor(value.first),
-                checked = key in checkedNames,
+                checked = normName in checkedNames,
                 manual = false,
                 position = 0
             )
@@ -247,10 +252,15 @@ class ShoppingRepository(
     private fun groupIndex(group: String): Int =
         FoodCatalog.GROUP_ORDER.indexOf(group).let { if (it < 0) FoodCatalog.GROUP_ORDER.size else it }
 
-    /** „350 g”, „1,2 kg”, a dla produktów liczonych w sztukach dodatkowo „(~3 szt.)”. */
-    private fun formatGrams(value: Double, name: String): String {
-        val base = if (value >= 1000) String.format(Locale.forLanguageTag("pl"), "%.1f kg", value / 1000.0)
-        else "${roundNice(value)} g"
+    /** „350 g”, „1,2 kg” albo „250 ml”, „1,5 l”, a dla produktów liczonych w sztukach dodatkowo „(~3 szt.)”. */
+    private fun formatAmount(value: Double, name: String, isLiquid: Boolean): String {
+        val base = if (isLiquid) {
+            if (value >= 1000) String.format(Locale.forLanguageTag("pl"), "%.1f l", value / 1000.0)
+            else "${roundNice(value)} ml"
+        } else {
+            if (value >= 1000) String.format(Locale.forLanguageTag("pl"), "%.1f kg", value / 1000.0)
+            else "${roundNice(value)} g"
+        }
         val product = FoodCatalog.products.firstOrNull { FoodCatalog.normalize(it.name) == FoodCatalog.normalize(name) }
         val unitGrams = product?.unitGrams
         return if (product?.unitName == "szt." && unitGrams != null && unitGrams > 0) {

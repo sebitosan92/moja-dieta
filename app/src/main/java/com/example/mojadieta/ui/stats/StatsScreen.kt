@@ -1,7 +1,9 @@
 package com.example.mojadieta.ui.stats
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
@@ -32,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,7 +61,11 @@ import com.example.mojadieta.data.stats.DayStatus
 import com.example.mojadieta.data.stats.PeriodStats
 import com.example.mojadieta.data.stats.StatsCalculator
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
 import com.example.mojadieta.ui.components.MacroInlineRow
+import com.example.mojadieta.ui.theme.AppColors
 import com.example.mojadieta.ui.theme.WaterColor
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.formatGrams
@@ -89,9 +97,6 @@ class StatsViewModel(private val calculator: StatsCalculator) : ViewModel() {
     }
 }
 
-private val InGoal = Color(0xFF2FA36B)
-private val Over = Color(0xFFE0645F)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
@@ -103,70 +108,76 @@ fun StatsScreen(
         viewModel.refresh()
         onPauseOrDispose { }
     }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Statystyki") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp,
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 32.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "period") {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    listOf(7, 30).forEachIndexed { index, days ->
-                        SegmentedButton(
-                            selected = state.days == days,
-                            onClick = { viewModel.select(days) },
-                            shape = SegmentedButtonDefaults.itemShape(index, 2)
-                        ) { Text("$days dni") }
-                    }
-                }
-            }
-            val stats = state.stats
-            if (stats == null) {
-                item(key = "loading") { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
-            } else {
-                item(key = "range") {
-                    Text(
-                        "${stats.start.dayMonth()} – ${stats.end.dayMonth()}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.WEIGHT)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text("Statystyki") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz") }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
                     )
-                }
-                item(key = "kcal") { CaloriesCard(stats) }
-                item(key = "water") {
-                    StatCard("Woda", Icons.Outlined.WaterDrop) {
-                        Line("Średnio dziennie", if (stats.avgWaterMl > 0) "${formatThousands(stats.avgWaterMl)} ml" else "—")
-                        Line("Dni z osiągniętym celem", "${stats.waterGoalDays} z ${stats.length}")
+                )
+            }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding() + 4.dp,
+                    bottom = padding.calculateBottomPadding() + 32.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "period") {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        listOf(7, 30).forEachIndexed { index, days ->
+                            SegmentedButton(
+                                selected = state.days == days,
+                                onClick = { viewModel.select(days) },
+                                shape = SegmentedButtonDefaults.itemShape(index, 2)
+                            ) { Text("$days dni") }
+                        }
                     }
                 }
-                item(key = "weight") {
-                    StatCard("Waga", Icons.Outlined.MonitorWeight) {
-                        Line("Na początku", stats.weightStart?.let { "${formatGrams(it)} kg" } ?: "—")
-                        Line("Teraz", stats.weightEnd?.let { "${formatGrams(it)} kg" } ?: "—")
-                        Line("Zmiana", stats.weightChange?.let { (if (it > 0) "+" else "") + "${formatGrams(it)} kg" } ?: "—")
+                val stats = state.stats
+                if (stats == null) {
+                    item(key = "loading") { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
+                } else {
+                    item(key = "range") {
+                        Text(
+                            "${stats.start.dayMonth()} – ${stats.end.dayMonth()}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                }
-                item(key = "activity") {
-                    StatCard("Aktywność", Icons.AutoMirrored.Outlined.DirectionsRun) {
-                        Line("Treningi", "${stats.activityCount}")
-                        Line("Łączny czas", formatMinutes(stats.activityMinutes))
-                        Line("Spalone (szacunek)", "${formatThousands(stats.activityCalories)} kcal")
-                        Line("Minuty WHO", "${stats.whoMinutes}" + if (stats.length == 7) " / 150" else "")
-                        Line("Kroki średnio", if (stats.avgSteps > 0) formatThousands(stats.avgSteps) else "—")
-                        Line("Dni z celem kroków", "${stats.stepsGoalDays} z ${stats.length}")
+                    item(key = "kcal") { CaloriesCard(stats) }
+                    item(key = "water") {
+                        StatCard("Woda", Icons.Outlined.WaterDrop) {
+                            Line("Średnio dziennie", if (stats.avgWaterMl > 0) "${formatThousands(stats.avgWaterMl)} ml" else "—")
+                            Line("Dni z osiągniętym celem", "${stats.waterGoalDays} z ${stats.length}")
+                        }
+                    }
+                    item(key = "weight") {
+                        StatCard("Waga", Icons.Outlined.MonitorWeight) {
+                            Line("Na początku", stats.weightStart?.let { "${formatGrams(it)} kg" } ?: "—")
+                            Line("Teraz", stats.weightEnd?.let { "${formatGrams(it)} kg" } ?: "—")
+                            Line("Zmiana", stats.weightChange?.let { (if (it > 0) "+" else "") + "${formatGrams(it)} kg" } ?: "—")
+                        }
+                    }
+                    item(key = "activity") {
+                        StatCard("Aktywność", Icons.AutoMirrored.Outlined.DirectionsRun) {
+                            Line("Treningi", "${stats.activityCount}")
+                            Line("Łączny czas", formatMinutes(stats.activityMinutes))
+                            Line("Spalone (szacunek)", "${formatThousands(stats.activityCalories)} kcal")
+                            Line("Minuty WHO", "${stats.whoMinutes}" + if (stats.length == 7) " / 150" else "")
+                            Line("Kroki średnio", if (stats.avgSteps > 0) formatThousands(stats.avgSteps) else "—")
+                            Line("Dni z celem kroków", "${stats.stepsGoalDays} z ${stats.length}")
+                        }
                     }
                 }
             }
@@ -202,8 +213,8 @@ private fun CaloriesCard(stats: PeriodStats) {
         Spacer(Modifier.height(4.dp))
         DailyBars(stats)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Legend(InGoal, "w celu")
-            Legend(Over, "ponad cel")
+            Legend(AppColors.inGoalDot, "w celu")
+            Legend(AppColors.overGoalDot, "ponad cel")
             Legend(MaterialTheme.colorScheme.outline, "bez zjedzonych")
         }
     }
@@ -216,6 +227,8 @@ private fun DailyBars(stats: PeriodStats) {
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
     val neutral = MaterialTheme.colorScheme.outline
     val goalColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val inGoalColor = AppColors.inGoalDot
+    val overColor = AppColors.overGoalDot
     Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
         val n = stats.days.size
         val gap = if (n > 10) 2.dp.toPx() else 6.dp.toPx()
@@ -226,8 +239,8 @@ private fun DailyBars(stats: PeriodStats) {
             val h = size.height * (d.calories / max)
             if (h > 0f) {
                 val color = when (d.status) {
-                    DayStatus.IN_GOAL -> InGoal
-                    DayStatus.OVER -> Over
+                    DayStatus.IN_GOAL -> inGoalColor
+                    DayStatus.OVER -> overColor
                     else -> neutral
                 }
                 drawRoundRect(color, topLeft = Offset(x, size.height - h), size = Size(barW, h), cornerRadius = CornerRadius(4.dp.toPx()))
@@ -255,15 +268,30 @@ private fun Legend(color: Color, label: String) {
 
 @Composable
 private fun StatCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    val isWater = title == "Woda"
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = if (title == "Woda") WaterColor else MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isWater) AppColors.waterContainer else MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = if (isWater) WaterColor else MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             content()
         }

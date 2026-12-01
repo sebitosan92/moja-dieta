@@ -45,6 +45,8 @@ import com.example.mojadieta.domain.model.ActivityEntry
 import com.example.mojadieta.domain.model.ActivityType
 import com.example.mojadieta.domain.model.Intensity
 import com.example.mojadieta.domain.usecase.ActivityCalc
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassModalBottomSheet
 import com.example.mojadieta.ui.components.TimePickDialog
 import com.example.mojadieta.ui.util.formatGrams
 import com.example.mojadieta.ui.util.parseDecimal
@@ -95,7 +97,11 @@ fun ActivityEditorSheet(
     val manualKcal = kcalText.toIntOrNull()?.takeIf { it in 1..10000 }
     val estimated = duration?.let { ActivityCalc.estimate(type, intensity, weightKg, it, watts.takeIf { type == ActivityType.STATIONARY_BIKE }, manualKcal) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        palette = AuroraPalette.ACTIVITY
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -25,7 +25,8 @@ data class NutritionLabelResult(
     val fatPer100g: Double,
     val fiberPer100g: Double? = null,
     val sugarPer100g: Double? = null,
-    val saltPer100g: Double? = null
+    val saltPer100g: Double? = null,
+    val isLiquid: Boolean = false
 )
 
 data class FridgeRecipeSuggestion(
@@ -82,7 +83,7 @@ class MealVisionRecognizer {
         parseMealJson(jsonText)
     }
 
-    /** Odczytuje tabelę wartości odżywczych ze zdjęcia etykiety produktu spożywczego (na 100 g). */
+    /** Odczytuje tabelę wartości odżywczych ze zdjęcia etykiety produktu spożywczego (na 100 g lub 100 ml). */
     suspend fun recognizeNutritionLabel(imageFile: File, apiKey: String): NutritionLabelResult = withContext(Dispatchers.IO) {
         if (!imageFile.exists() || imageFile.length() == 0L) {
             throw IllegalArgumentException("Plik zdjęcia nie istnieje lub jest pusty.")
@@ -90,7 +91,7 @@ class MealVisionRecognizer {
         val base64Image = prepareBase64Image(imageFile)
         val prompt = "Jesteś precyzyjnym skanerem etykiet spożywczych (OCR). Odczytaj ze zdjęcia tabelę wartości odżywczych na 100 g lub 100 ml produktu oraz nazwę produktu jeśli jest widoczna. " +
             "Zwróć WYŁĄCZNIE obiekt JSON w formacie: " +
-            "{\"name\": \"nazwa produktu lub Pusty jeśli brak\", \"kcal\": liczba_kcal_na_100g, \"protein\": gramy_białka_na_100g, \"carbs\": gramy_węglowodanów_na_100g, \"fat\": gramy_tłuszczu_na_100g, \"fiber\": gramy_błonnika_na_100g_lub_null, \"sugar\": gramy_cukru_na_100g_lub_null, \"salt\": gramy_soli_na_100g_lub_null}."
+            "{\"name\": \"nazwa produktu lub Pusty jeśli brak\", \"unit\": \"g lub ml\", \"kcal\": liczba_kcal_na_100, \"protein\": gramy_białka_na_100, \"carbs\": gramy_węglowodanów_na_100, \"fat\": gramy_tłuszczu_na_100, \"fiber\": gramy_błonnika_na_100_lub_null, \"sugar\": gramy_cukru_na_100_lub_null, \"salt\": gramy_soli_na_100_lub_null}."
 
         val jsonText = executeGeminiPrompt(prompt, base64Image, apiKey)
         parseLabelJson(jsonText)
@@ -331,6 +332,7 @@ class MealVisionRecognizer {
     internal fun parseLabelJson(rawJson: String): NutritionLabelResult {
         val obj = JSONObject(cleanJson(rawJson))
         val name = obj.optString("name", "Produkt z etykiety").trim().ifBlank { "Produkt z etykiety" }
+        val isLiquid = obj.optString("unit", "g").trim().lowercase() == "ml"
         val kcal = obj.optInt("kcal", 0).coerceAtLeast(0)
         val protein = round1(obj.optDouble("protein", 0.0).coerceAtLeast(0.0))
         val carbs = round1(obj.optDouble("carbs", 0.0).coerceAtLeast(0.0))
@@ -348,7 +350,8 @@ class MealVisionRecognizer {
             fatPer100g = fat,
             fiberPer100g = fiber,
             sugarPer100g = sugar,
-            saltPer100g = salt
+            saltPer100g = salt,
+            isLiquid = isLiquid
         )
     }
 

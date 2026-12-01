@@ -1,5 +1,6 @@
 package com.example.mojadieta.ui.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,6 +55,9 @@ import com.example.mojadieta.domain.model.ActivityLevel
 import com.example.mojadieta.domain.model.GoalType
 import com.example.mojadieta.domain.model.Sex
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
 import com.example.mojadieta.ui.theme.CarbsColor
 import com.example.mojadieta.ui.theme.FatColor
 import com.example.mojadieta.ui.theme.ProteinColor
@@ -66,74 +71,84 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Mój profil i cele") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { padding ->
-        if (state.isLoading) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
-        } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (state.isNew) {
-                Text(
-                    "Uzupełnij dane, a aplikacja wyliczy Twoje dzienne zapotrzebowanie na kalorie i makroskładniki.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.SETTINGS)
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text("Mój profil i cele") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    )
                 )
             }
-            AboutMeCard(state, viewModel, onOpenWeight)
-            ActivityCard(state.activity, viewModel::onActivityChange)
-            GoalCard(state.goal, viewModel::onGoalChange)
-            ResultCard(state, viewModel)
-            Text(
-                "Wyliczenia są orientacyjne (wzór Mifflina-St Jeora). Przy chorobach, w ciąży lub podczas " +
-                    "karmienia skonsultuj cele z lekarzem lub dietetykiem.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(
-                onClick = { viewModel.save(onSaved = onBack) },
-                enabled = state.toProfile() != null,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Zapisz cele") }
-            Spacer(Modifier.height(24.dp))
-        }
+        ) { padding ->
+            if (state.isLoading) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator() }
+            } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (state.isNew) {
+                    Text(
+                        "Uzupełnij dane, a aplikacja wyliczy Twoje dzienne zapotrzebowanie na kalorie i makroskładniki.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AboutMeCard(state, viewModel, onOpenWeight)
+                ActivityCard(state.activity, viewModel::onActivityChange)
+                GoalCard(state.goal, viewModel::onGoalChange)
+                ResultCard(state, viewModel)
+                Text(
+                    "Wyliczenia są orientacyjne (wzór Mifflina-St Jeora). Przy chorobach, w ciąży lub podczas " +
+                        "karmienia skonsultuj cele z lekarzem lub dietetykiem.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = { viewModel.save(onSaved = onBack) },
+                    enabled = state.toProfile() != null,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) { Text("Zapisz cele") }
+                Spacer(Modifier.height(24.dp))
+            }
+            }
         }
     }
 }
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.58f,
+        bottomAlpha = 0.38f
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             content()
         }
     }
@@ -234,9 +249,12 @@ private fun GoalCard(selected: GoalType, onSelect: (GoalType) -> Unit) {
 @Composable
 private fun ResultCard(state: ProfileFormState, viewModel: ProfileViewModel) {
     val result = state.result
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        tint = com.example.mojadieta.ui.theme.AppColors.todayCardContainer,
+        topAlpha = 0.72f,
+        bottomAlpha = 0.52f,
+        accentBorderColor = MaterialTheme.colorScheme.primary
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Twoje dzienne zapotrzebowanie", style = MaterialTheme.typography.titleMedium)

@@ -4,8 +4,12 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,7 +66,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,6 +83,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mojadieta.data.health.HealthConnectManager
 import com.example.mojadieta.domain.model.WeightEntry
 import com.example.mojadieta.ui.AppViewModelProvider
+import com.example.mojadieta.ui.components.AuroraBackdrop
+import com.example.mojadieta.ui.components.AuroraPalette
+import com.example.mojadieta.ui.components.GlassCard
+import com.example.mojadieta.ui.components.GlassExtendedFab
+import com.example.mojadieta.ui.components.GlassTile
+import com.example.mojadieta.ui.components.HeroGlassOrbs
+import com.example.mojadieta.ui.theme.AppColors
 import com.example.mojadieta.ui.util.dayMonth
 import com.example.mojadieta.ui.util.formatGrams
 import com.example.mojadieta.ui.util.fullPolishDate
@@ -114,31 +130,40 @@ fun WeightScreen(
         onPauseOrDispose { }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text("Waga i ciało") },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+    Box(modifier = Modifier.fillMaxSize()) {
+        AuroraBackdrop(palette = AuroraPalette.WEIGHT)
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = { Text("Waga i ciało") },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                        )
+                    )
+                    PrimaryTabRow(
+                        selectedTabIndex = tab,
+                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.40f)
+                    ) {
+                        listOf("Waga", "Skład ciała", "Obwody").forEachIndexed { index, label ->
+                            Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-                )
-                PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                    listOf("Waga", "Skład ciała", "Obwody").forEachIndexed { index, label ->
-                        Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
                     }
                 }
-            }
-        },
+            },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            GlassExtendedFab(
+                text = "Dodaj pomiar",
+                icon = Icons.Outlined.Add,
                 onClick = { if (tab == 0) showAdd = true else showAddMetric = true },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                text = { Text("Dodaj pomiar") }
+                palette = AuroraPalette.WEIGHT
             )
         }
     ) { padding ->
@@ -185,9 +210,10 @@ fun WeightScreen(
                     Text("Historia pomiarów", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
                 }
                 item(key = "history") {
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+                    GlassCard(
+                        shape = RoundedCornerShape(24.dp),
+                        topAlpha = 0.56f,
+                        bottomAlpha = 0.34f
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                             state.entries.forEachIndexed { index, entry ->
@@ -200,6 +226,7 @@ fun WeightScreen(
             }
             }
         }
+    }
     }
 
     if (showAddMetric) {
@@ -240,10 +267,29 @@ fun WeightScreen(
 
 @Composable
 private fun SummaryCard(state: WeightUiState) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(AppColors.heroGradientStart, AppColors.heroGradientEnd)
+                )
+            )
+            .border(
+                BorderStroke(
+                    1.2.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.14f)
+                        )
+                    )
+                ),
+                RoundedCornerShape(28.dp)
+            )
     ) {
+        HeroGlassOrbs(modifier = Modifier.matchParentSize())
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -251,17 +297,18 @@ private fun SummaryCard(state: WeightUiState) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Aktualna waga", style = MaterialTheme.typography.labelLarge)
+                Text("Aktualna waga", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
                 Text(
                     state.latest?.let { "${formatGrams(it.weightKg)} kg" } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
                 )
                 state.latest?.let {
-                    Text(it.date.fullPolishDate(), style = MaterialTheme.typography.bodySmall)
+                    Text(it.date.fullPolishDate(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChangeText("7 dni", state.changeSince(7))
                 ChangeText("30 dni", state.changeSince(30))
             }
@@ -276,7 +323,19 @@ private fun ChangeText(label: String, change: Double?) {
         change > 0 -> "+${formatGrams(change)} kg"
         else -> "${formatGrams(change)} kg"
     }
-    Text("$label: $text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    GlassTile(
+        shape = RoundedCornerShape(10.dp),
+        topAlpha = 0.24f,
+        bottomAlpha = 0.12f
+    ) {
+        Text(
+            "$label: $text",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
 }
 
 /** Prosty wykres liniowy z ostatnich 90 dni. */
@@ -287,9 +346,10 @@ private fun ChartCard(entries: List<WeightEntry>) {
         .sortedBy { it.timeMillis }
     val lineColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Ostatnie 90 dni", style = MaterialTheme.typography.titleMedium)
@@ -352,15 +412,29 @@ private fun ChartCard(entries: List<WeightEntry>) {
 @Composable
 private fun HealthConnectCard(hc: HealthConnectState, onConnect: () -> Unit, onSync: () -> Unit) {
     val context = LocalContext.current
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        topAlpha = 0.56f,
+        bottomAlpha = 0.34f
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
                 Spacer(Modifier.width(10.dp))
-                Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+                Text("Health Connect", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             when {
                 !hc.checked -> CircularProgressIndicator(modifier = Modifier.size(22.dp))
